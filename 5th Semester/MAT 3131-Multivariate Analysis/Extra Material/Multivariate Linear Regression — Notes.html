@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Multivariate Linear Regression — Notes</title>
+<script>MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]}};</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-chtml.min.js"></script>
+<style>
+:root{--bg:#f2f5f9;--card:#fff;--text:#1c2533;--muted:#5a6a82;--bd:#dde3ed;--acc:#1a56db;--hero1:#14213d;--hero2:#1a3a6b;
+--def:#fff8e6;--defb:#d48c00;--thm:#ebf3ff;--thmb:#1a56db;--ok:#effbf3;--okb:#16a34a;--warn:#fff0f0;--warnb:#e11d48;--key:#f4eeff;--keyb:#7c3aed;--head:#eaf0fb;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1522;--card:#151f31;--text:#e3e9f4;--muted:#9fb0c9;--bd:#26344d;--acc:#6ea0ff;--hero1:#0b1424;--hero2:#16315c;
+--def:#2a2410;--defb:#d4a017;--thm:#13233f;--thmb:#6ea0ff;--ok:#10281b;--okb:#3ec26e;--warn:#341519;--warnb:#f0607a;--key:#231a3b;--keyb:#a98bff;--head:#1b2a44}}
+:root[data-theme="dark"]{--bg:#0e1522;--card:#151f31;--text:#e3e9f4;--muted:#9fb0c9;--bd:#26344d;--acc:#6ea0ff;--hero1:#0b1424;--hero2:#16315c;--def:#2a2410;--defb:#d4a017;--thm:#13233f;--thmb:#6ea0ff;--ok:#10281b;--okb:#3ec26e;--warn:#341519;--warnb:#f0607a;--key:#231a3b;--keyb:#a98bff;--head:#1b2a44}
+html{scroll-behavior:smooth;scroll-padding-top:calc(56px + env(safe-area-inset-top,0px))}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.75 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.hero{background:linear-gradient(135deg,var(--hero1),var(--hero2));color:#fff;padding:44px 22px 36px}
+.wrap{max-width:860px;margin:0 auto}
+.hero small{letter-spacing:.14em;text-transform:uppercase;color:#8fbbf8;font-weight:600;font-size:.72rem}
+.hero h1{font-family:Georgia,"Times New Roman",serif;font-size:2rem;line-height:1.2;margin:10px 0}
+.hero p{color:#b6cdee;margin:0;max-width:640px;font-size:.95rem}
+nav{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--bd);padding-top:env(safe-area-inset-top,0px)}
+nav .wrap{display:flex;gap:6px;overflow-x:auto;padding:9px 16px}
+nav a{white-space:nowrap;text-decoration:none;color:var(--muted);font-size:.8rem;font-weight:500;padding:4px 12px;border-radius:99px;border:1px solid var(--bd)}
+nav a:hover{color:var(--acc);border-color:var(--acc)}
+main{padding:10px 18px 70px}
+section{margin:38px 0}
+h2{font-family:Georgia,serif;font-size:1.45rem;margin:0 0 10px}
+h2::before{content:"";display:block;width:34px;height:3px;background:var(--acc);border-radius:2px;margin-bottom:10px}
+p{margin:0 0 12px;font-size:.95rem}
+.box{border-left:4px solid;border-radius:8px;padding:12px 18px;margin:16px 0}
+.box b.t{display:block;font-size:.7rem;letter-spacing:.09em;text-transform:uppercase;margin-bottom:6px}
+.box p:last-child{margin-bottom:0}
+.def{background:var(--def);border-color:var(--defb)}.thm{background:var(--thm);border-color:var(--thmb)}
+.ok{background:var(--ok);border-color:var(--okb)}.warn{background:var(--warn);border-color:var(--warnb)}.key{background:var(--key);border-color:var(--keyb)}
+.scroll{overflow-x:auto;max-width:100%}
+.step{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--bd);border-top:0;background:var(--card)}
+.steps{margin:16px 0;border-top:1px solid var(--bd);border-radius:8px;overflow:hidden}
+.steps>.h{background:var(--head);padding:9px 16px;font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--acc);border:1px solid var(--bd);border-bottom:0}
+.step>div{padding:10px 16px;overflow-x:auto}
+.step>div:first-child{border-right:1px solid var(--bd)}
+.step>div:last-child{font-size:.84rem;color:var(--muted);line-height:1.6}
+table{border-collapse:collapse;width:100%;font-size:.88rem;background:var(--card)}
+th{background:var(--head);text-align:left;padding:8px 12px;border:1px solid var(--bd)}
+td{padding:8px 12px;border:1px solid var(--bd)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:12px 16px;overflow-x:auto}
+@media(max-width:700px){.step,.grid{grid-template-columns:1fr}.step>div:first-child{border-right:0;border-bottom:1px solid var(--bd)}.hero h1{font-size:1.6rem}}
+</style>
+</head>
+<body>
+<header class="hero"><div class="wrap">
+<small>Multivariate Analysis · Notes</small>
+<h1>Multivariate Linear Regression, From Scratch</h1>
+<p>Setup, matrix form, assumptions, the full derivation of β̂ with reasoning beside each step, the worked example, and a cheat sheet.</p>
+</div></header>
+<nav><div class="wrap">
+<a href="#setup">Setup</a><a href="#matrix">Matrix form</a><a href="#assume">Assumptions</a><a href="#derive">Derivation</a><a href="#more">Beyond q regressions</a><a href="#example">Worked example</a><a href="#cheat">Cheat sheet</a>
+</div></nav>
+
+<main><div class="wrap">
+
+<section id="setup">
+<h2>1. The setup</h2>
+<p><b>MLR</b> has one response \(Y\). <b>MvLR</b> has \(q>1\) responses \(Y_1,\dots,Y_q\), all driven by the same predictors \(X_1,\dots,X_p\), each with its own error \(\epsilon_k\). With \(X_0=1\) as the intercept:</p>
+\[Y_k=\beta_{k0}+\beta_{k1}X_1+\dots+\beta_{kp}X_p+\epsilon_k,\qquad k=1,\dots,q\]
+<div class="box def"><b class="t">Key difference</b><p>In MLR the coefficients form one \((p+1)\times1\) vector. In MvLR each response has its own coefficient vector \(\beta_k\), and these sit side by side as columns of a \((p+1)\times q\) matrix.</p></div>
+</section>
+
+<section id="matrix">
+<h2>2. Data in matrix form</h2>
+<p>With \(n\) observations, row \(i\) of \(Y\) holds the \(q\) responses of observation \(i\):</p>
+<div class="scroll">\[Y_{n\times q}=X_{n\times(p+1)}\,\beta_{(p+1)\times q}+\epsilon_{n\times q}\]</div>
+<p>The <b>design matrix</b> \(X\) has a leading column of 1s (for the intercept) followed by the \(p\) predictor columns. Column \(k\) of the equation is \(y_k=X\beta_k+\epsilon_k\), so MvLR is \(q\) regressions stacked side by side.</p>
+<div class="box warn"><b class="t">Typo in the handwritten notes</b><p>Page 3 writes \(X\) as \(n\times p\). It is \(n\times(p+1)\), because the column of 1s counts.</p></div>
+</section>
+
+<section id="assume">
+<h2>3. Assumptions</h2>
+<table>
+<tr><th>#</th><th>Assumption</th><th>Meaning</th></tr>
+<tr><td>1</td><td>Linearity</td><td>\(E[Y\mid X]=X\beta\)</td></tr>
+<tr><td>2</td><td>Independent observations</td><td>Rows of \(\epsilon\) are independent (random residual plot)</td></tr>
+<tr><td>3</td><td>Normal errors</td><td>Each row \(\epsilon_i\sim N_q(\mathbf 0,\Sigma)\)</td></tr>
+<tr><td>4</td><td>Homoscedasticity</td><td>Same \(\Sigma\) for all \(n\) observations</td></tr>
+<tr><td>5</td><td>Full rank</td><td>\(X'X\) is invertible</td></tr>
+</table>
+<p style="margin-top:12px">Errors may be correlated <i>across responses</i> within one observation (\(\Sigma\) need not be diagonal), but not across observations.</p>
+</section>
+
+<section id="derive">
+<h2>4. Deriving β̂</h2>
+<h3>Single response (warm-up)</h3>
+<div class="steps"><div class="h">Ordinary least squares</div>
+<div class="step"><div>\(\text{SSE}=(y-X\beta)'(y-X\beta)\)</div><div>Sum of squared residuals is the quantity to minimise.</div></div>
+<div class="step"><div>\(\dfrac{\partial\,\text{SSE}}{\partial\beta}=-2X'(y-X\beta)=0\)</div><div>Differentiate and set the gradient to zero.</div></div>
+<div class="step"><div>\(X'X\beta=X'y\)</div><div>These are the <b>normal equations</b>.</div></div>
+<div class="step"><div>\(\hat\beta=(X'X)^{-1}X'y\)</div><div>Solve; this needs \(X'X\) invertible (assumption 5).</div></div>
+</div>
+<h3>Several responses</h3>
+<div class="steps"><div class="h">Minimising the trace</div>
+<div class="step"><div>\(E=Y-X\beta\ \ (n\times q)\)</div><div>Residual matrix, one column per response.</div></div>
+<div class="step"><div>\(E'E=\text{SSCP}_E\ \ (q\times q)\)</div><div>Diagonal: \(\sum_i\epsilon_{ik}^2\) (SSE of response \(k\)). Off-diagonal: cross-products \(\sum_i\epsilon_{ij}\epsilon_{ik}\). No longer a scalar.</div></div>
+<div class="step"><div>minimise \(\text{tr}(E'E)=\displaystyle\sum_{k=1}^q(y_k-X\beta_k)'(y_k-X\beta_k)\)</div><div>The trace is the total error across all responses and is a scalar we can minimise.</div></div>
+<div class="step"><div>Each \(\beta_k\) appears in exactly one term</div><div>The problem splits into \(q\) separate OLS problems.</div></div>
+<div class="step"><div>\(\hat\beta_k=(X'X)^{-1}X'y_k\)</div><div>Apply the single-response result to each column.</div></div>
+<div class="step"><div>\(\hat\beta=(X'X)^{-1}X'[y_1:\dots:y_q]\)</div><div>Stack the columns side by side.</div></div>
+</div>
+<div class="box key"><b class="t">Result</b>\[\boxed{\hat\beta=(X'X)^{-1}X'Y}\qquad \hat Y=X\hat\beta,\qquad \hat E=Y-\hat Y\]
+<p>Matrix-calculus check: \(\partial\,\text{tr}(E'E)/\partial\beta=-2X'(Y-X\beta)=0\) gives the same normal equation \(X'X\beta=X'Y\).</p></div>
+<div class="box warn"><b class="t">Two corrections to the handwritten notes</b>
+<p>1. Page 6 sets the off-diagonals of \(\epsilon'\epsilon\) to zero “by assumption”. That is not a model assumption. They are generally nonzero and carry the correlation between responses (that is what \(\Sigma\) describes). The trace ignores them, which is why \(\hat\beta\) is unaffected.</p>
+<p>2. Page 4 writes \(\hat Y=X\hat\beta+\epsilon\). Fitted values are just \(\hat Y=X\hat\beta\), with no error term.</p></div>
+</section>
+
+<section id="more">
+<h2>5. Why this is more than q separate regressions</h2>
+<p>The point estimates are identical to running \(q\) separate regressions. The multivariate view adds:</p>
+<div class="grid">
+<div class="card"><b>Estimating Σ</b><br>\(\hat\Sigma_{MLE}=\hat E'\hat E/n\); unbiased version divides by \(n-p-1\).</div>
+<div class="card"><b>Link to Wishart/MLE</b><br>Under normality OLS is the MLE of \(\beta\), and \(\hat E'\hat E\sim W_q(n-p-1,\Sigma)\).</div>
+<div class="card"><b>Correlated coefficients</b><br>\(\text{Cov}(\hat\beta_j,\hat\beta_k)=\sigma_{jk}(X'X)^{-1}\).</div>
+<div class="card"><b>Joint inference</b><br>Wilks’ Λ and confidence regions test all responses together, which separate regressions cannot do.</div>
+</div>
+</section>
+
+<section id="example">
+<h2>6. Worked example (verified)</h2>
+<p>\(n=3,\ p=2,\ q=2\):</p>
+<div class="scroll">\[Y=\begin{pmatrix}10&100\\12&110\\11&105\end{pmatrix},\quad X=\begin{pmatrix}1&9&62\\1&8&58\\1&7&64\end{pmatrix}\]</div>
+<div class="steps"><div class="h">Step by step</div>
+<div class="step"><div class="scroll">\(X'X=\begin{pmatrix}3&24&184\\24&194&1470\\184&1470&11304\end{pmatrix}\)</div><div><b>Step 1.</b> Entries are sums: \(\sum x_1=24,\ \sum x_2=184,\ \sum x_1^2=194,\ \sum x_1x_2=1470,\ \sum x_2^2=11304\).</div></div>
+<div class="step"><div class="scroll">\((X'X)^{-1}=\begin{pmatrix}320.76&-8.16&-4.16\\-8.16&0.56&0.06\\-4.16&0.06&0.06\end{pmatrix}\)</div><div><b>Step 2.</b> Inverse via adjugate over determinant.</div></div>
+<div class="step"><div class="scroll">\(X'Y=\begin{pmatrix}33&315\\263&2515\\2020&19300\end{pmatrix}\)</div><div><b>Step 3.</b> A \(3\times2\) matrix; column 1 uses \(y_1\), column 2 uses \(y_2\).</div></div>
+<div class="step"><div class="scroll">\(\hat\beta=\begin{pmatrix}35.80&229\\-0.80&-4.00\\-0.30&-1.50\end{pmatrix}\)</div><div><b>Step 4.</b> \(\hat\beta=(X'X)^{-1}X'Y\); columns are \(\hat\beta_1,\hat\beta_2\).</div></div>
+</div>
+<div class="box ok"><b class="t">Fitted equations (reading your sketch: Y₁ profit, Y₂ sales, X₁ % absenteeism, X₂ breakdown)</b>
+\[\hat Y_1=35.80-0.80X_1-0.30X_2,\qquad \hat Y_2=229-4.00X_1-1.50X_2\]
+<p>Each extra unit of absenteeism, holding breakdown fixed, lowers profit by 0.80 and sales by 4.00. Each extra unit of breakdown, holding absenteeism fixed, lowers profit by 0.30 and sales by 1.50.</p></div>
+<div class="box warn"><b class="t">Caveat</b><p>With \(n=3\) and 3 parameters per response, \(X\) is square and the fit is exact: all residuals are zero and there are \(n-p-1=0\) error degrees of freedom. Good for practising the matrix mechanics, but you cannot estimate \(\Sigma\) or run any test from it. Real use needs \(n\) well above \(p+q\).</p></div>
+</section>
+
+<section id="cheat">
+<h2>7. Cheat sheet</h2>
+<div class="grid">
+<div class="card"><table>
+<tr><th>Item</th><th>Dimension</th></tr>
+<tr><td>\(Y\)</td><td>\(n\times q\)</td></tr>
+<tr><td>\(X\)</td><td>\(n\times(p+1)\)</td></tr>
+<tr><td>\(\beta,\hat\beta\)</td><td>\((p+1)\times q\)</td></tr>
+<tr><td>\(\epsilon,\hat E\)</td><td>\(n\times q\)</td></tr>
+<tr><td>\(E'E\)</td><td>\(q\times q\)</td></tr>
+</table></div>
+<div class="card">
+<p><b>Model:</b> \(Y=X\beta+\epsilon\)</p>
+<p><b>Estimator:</b> \(\hat\beta=(X'X)^{-1}X'Y\)</p>
+<p><b>Objective:</b> minimise \(\text{tr}(E'E)\), which splits into \(q\) OLS problems</p>
+<p><b>Error covariance:</b> \(\hat\Sigma=\hat E'\hat E/(n-p-1)\)</p>
+</div>
+</div>
+</section>
+
+</div></main>
+</body>
+</html>

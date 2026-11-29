@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tarjan’s Algorithm: Bridges &amp; Cutpoints</title>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f1e4;--card:#fffdf6;--ink:#1d2433;--mute:#6b7280;--line:#d9d2bd;--acc:#c2410c;--blue:#1d4ed8;--bl:#dbe6ff;--ok:#15803d;--hl:#fde68a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14161c;--card:#1c1f28;--ink:#e8e6df;--mute:#9aa0ac;--line:#343846;--acc:#fb923c;--blue:#7aa2ff;--bl:#26325a;--ok:#4ade80;--hl:#5b4a12;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14161c;--card:#1c1f28;--ink:#e8e6df;--mute:#9aa0ac;--line:#343846;--acc:#fb923c;--blue:#7aa2ff;--bl:#26325a;--ok:#4ade80;--hl:#5b4a12;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 'Newsreader',Georgia,serif;background-image:repeating-linear-gradient(transparent 0 31px,color-mix(in srgb,var(--line) 45%,transparent) 31px 32px)}
+main{max-width:1100px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:clamp(28px,5vw,46px);line-height:1.1;margin:.2em 0 .1em;font-weight:600}
+h2{font-size:26px;margin:1.6em 0 .4em;border-bottom:2px solid var(--ink);padding-bottom:4px}
+h3{font-size:19px;margin:1em 0 .2em;color:var(--acc)}
+.sub{color:var(--mute);font-style:italic}
+.card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px 18px;margin:12px 0}
+code,pre,.mono{font-family:'JetBrains Mono',monospace;font-size:13.5px}
+pre{margin:0;overflow-x:auto}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-family:'JetBrains Mono',monospace;font-size:13px}
+th,td{border:1px solid var(--line);padding:4px 8px;text-align:center}th{background:color-mix(in srgb,var(--line) 50%,transparent)}
+.yes{color:var(--acc);font-weight:600}.no{color:var(--mute)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button{font:600 14px 'JetBrains Mono',monospace;background:var(--ink);color:var(--bg);border:0;border-radius:4px;padding:7px 13px;cursor:pointer}
+button.alt{background:transparent;color:var(--ink);border:1px solid var(--ink)}
+textarea,input[type=text]{font:14px 'JetBrains Mono',monospace;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:6px;width:100%}
+.msg{background:var(--hl);padding:8px 12px;border-radius:4px;min-height:3.2em;font-size:16px}
+.code div{padding:1px 8px;white-space:pre;border-left:3px solid transparent}
+.code div.on{background:var(--hl);border-left-color:var(--acc)}
+#log{max-height:200px;overflow:auto;font-size:14px;margin:0;padding-left:22px}#log li.cur{background:var(--hl);font-weight:600}#log li{color:var(--mute)}#log li.cur{color:var(--ink)}
+.stack{display:flex;gap:4px;align-items:center;min-height:36px;flex-wrap:wrap}
+.stack span{border:1.5px solid var(--blue);background:var(--bl);padding:2px 10px;border-radius:4px;font-family:'JetBrains Mono',monospace}
+.legend span{display:inline-flex;align-items:center;gap:5px;margin-right:12px;font-size:14px}
+.dot{width:12px;height:12px;border-radius:50%;border:2px solid var(--ink);display:inline-block}
+svg text{font-family:'JetBrains Mono',monospace}
+.pill{display:inline-block;border:1.5px solid var(--acc);color:var(--acc);border-radius:20px;padding:0 10px;margin:2px;font-family:'JetBrains Mono',monospace;font-size:14px}
+</style></head>
+<body><main>
+<p class="sub mono">Algorithms &amp; Computational Complexity · Lecture 32 notes</p>
+<h1>Tarjan’s Algorithm for Bridges &amp; Cutpoints</h1>
+<p class="sub">Theory, algorithm, analysis and a step-through dry run, built from Prof. Kedukodi Babushri Srinivas’s handwritten notes.</p>
+
+<h2>1 · Theory</h2>
+<div class="card">
+<h3>Definitions</h3>
+<p><b>Bridge:</b> an edge <i>e</i> is a bridge if deleting <i>e</i> increases the number of connected components.<br>
+<b>Cutpoint (articulation point):</b> a vertex <i>v</i> is a cutpoint if deleting <i>v</i> and all edges incident with it increases the number of components.<br>
+<b>Back edge:</b> an edge joining a vertex to one of its <i>ancestors</i> in the DFS tree. In the notes’ example, with DFS in lexicographic order and tree edges AB, BC, CD, the edge D→B exists in the graph, so it is a back edge.</p>
+<h3>Arrays and symbols used</h3>
+<table><tr><th>Symbol</th><th>Meaning</th></tr>
+<tr><td>π[u] (parent)</td><td>parent of u in the DFS tree</td></tr>
+<tr><td>d[u]</td><td>discovery time of u in the DFS</td></tr>
+<tr><td>low[u]</td><td>back-reach of u: the earliest discovery time reachable from the DFS subtree rooted at u, using tree edges down and at most one back edge</td></tr>
+<tr><td>S</td><td>stack of vertices on the current DFS path (written bottom → top)</td></tr></table>
+<h3>The three rules</h3>
+<ol>
+<li><b>Bridge:</b> tree edge (u,v) is a bridge ⇔ <code>low[v] &gt; d[u]</code>. The subtree of v cannot climb back to u or above, so (u,v) is its only link upward.</li>
+<li><b>Cutpoint (non-root u):</b> u is a cutpoint if some DFS child v has <code>low[v] ≥ d[u]</code>. The subtree of v can reach u at best, never past it, so removing u cuts it off.</li>
+<li><b>Cutpoint (root):</b> the root is a cutpoint ⇔ it has <b>at least 2 DFS children</b>. (For the root, low[v] ≥ d[root] is always true, so rule 2 would be wrong.)</li>
+</ol>
+<p class="sub">Why “&gt;” for bridges but “≥” for cutpoints: if low[v] = d[u], the subtree reaches u itself via a back edge. Deleting the edge (u,v) leaves it still attached to u, so the edge is not a bridge. Deleting the vertex u removes that attachment, so u is a cutpoint.</p>
+</div>
+
+<h2>2 · Algorithm</h2>
+<div class="grid"><div class="card code"><pre id="pseudoStatic"></pre></div>
+<div class="card"><h3>Update rules for low[u]</h3>
+<p><b>Back edge u–v</b> (v visited, d[v] &lt; d[u], v not parent): <code>low[u] = min(low[u], d[v])</code></p>
+<p><b>Return from child v:</b> <code>low[u] = min(low[u], low[v])</code></p>
+<p><b>Parent edge</b> is ignored (otherwise every tree edge would look like a back edge to the parent).</p>
+<p class="sub">Implementation note: a graph with parallel edges needs the parent test to skip only one copy of the edge.</p></div></div>
+
+<h2>3 · Complexity analysis</h2>
+<div class="card"><table><tr><th>Quantity</th><th>Cost</th><th>Reason</th></tr>
+<tr><td>Time</td><td>O(V + E)</td><td>each vertex is discovered and popped once; each adjacency entry is examined a constant number of times (twice per undirected edge)</td></tr>
+<tr><td>Space</td><td>O(V)</td><td>arrays d, low, visited, plus stack S and recursion depth up to V (adjacency lists take O(V + E) as input)</td></tr>
+<tr><td>Per-edge work</td><td>O(1)</td><td>one comparison and one min() per edge or return</td></tr></table>
+<p>This is better than the naive method (delete each edge or vertex and re-run a connectivity check), which costs O(E·(V+E)) for bridges and O(V·(V+E)) for cutpoints.</p></div>
+
+<h2>4 · Dry run: step-through visualiser</h2>
+<p class="sub">The default graph is the one from the notes: edges AB, AC, BC, BD, DE, DF, EF, DG, neighbours visited in lexicographic order. You can also enter your own graph.</p>
+<div class="card">
+<div class="ctl"><input type="text" id="edges" value="A-B, A-C, B-C, B-D, D-E, D-F, E-F, D-G"><button id="load">Load graph</button><button class="alt" id="defb">Notes’ graph</button></div>
+<div class="ctl"><button id="first">⏮</button><button id="prev">◀ Prev</button><button id="play">▶ Play</button><button id="next">Next ▶</button><button id="last">⏭</button>
+<input type="range" id="scrub" min="0" value="0" style="flex:1;min-width:120px"><span class="mono" id="cnt"></span></div>
+<div class="msg" id="msg"></div>
+<div class="grid" style="margin-top:12px">
+<div><svg id="svg" viewBox="0 0 520 340" width="100%" role="img" aria-label="Graph being traversed"></svg>
+<div class="legend"><span><i class="dot" style="background:var(--card)"></i>unvisited</span><span><i class="dot" style="background:var(--acc)"></i>current</span><span><i class="dot" style="background:var(--bl)"></i>on stack</span><span><i class="dot" style="background:var(--mute)"></i>finished</span><span><b style="color:var(--acc)">━</b> bridge</span><span>┅ back edge</span><span>⦿ cutpoint</span></div></div>
+<div>
+<h3>Stack S (bottom → top)</h3><div class="stack" id="stack"></div>
+<h3>d[ ] and low[ ]</h3><div class="scroll"><table id="dl"></table></div>
+<h3>Pseudocode</h3><div class="code card" style="padding:8px 0"><pre id="pseudo"></pre></div>
+</div></div>
+<h3>Step log</h3><ol id="log"></ol>
+</div>
+
+<h2>5 · Solving tables</h2>
+<div class="card"><h3>Table A: trace (matches the notes’ “Step / Action / Stack / low computation” table)</h3>
+<div class="scroll"><table id="trace"></table></div></div>
+<div class="grid">
+<div class="card"><h3>Table B: bridge test, low[v] &gt; d[u]</h3><div class="scroll"><table id="tb"></table></div><p>Bridges so far: <span id="bres"></span></p></div>
+<div class="card"><h3>Table C: cutpoint test, low[v] ≥ d[u]</h3><div class="scroll"><table id="tc"></table></div><p>Cutpoints so far: <span id="cres"></span></p></div></div>
+<div class="card" id="final"><h3>Result for the notes’ graph</h3>
+<p>Discovery times: A=1, B=2, C=3, D=4, E=5, F=6, G=7. Final low values: A=1, B=1, C=1, D=4, E=4, F=4, G=7.<br>
+<b>Bridges = {BD, DG}</b> · <b>Cutpoints = {B, D}</b> (A is the root with only one DFS child, so it is not a cutpoint).</p>
+<p class="sub">Reading it off the tree: removing B isolates {D,E,F,G} from {A,C}; removing D isolates G, and also {E,F} from the rest. The triangles ABC and DEF are 2-edge-connected blocks, so none of their edges is a bridge.</p></div>
+
+<h2>6 · Implementation (C++)</h2>
+<div class="card"><pre>int timer = 0;
+vector&lt;int&gt; adj[N]; int d[N], low[N]; bool vis[N], cut[N];
+vector&lt;pair&lt;int,int&gt;&gt; bridges;
+void dfs(int u, int p) {
+    vis[u] = true; d[u] = low[u] = ++timer;
+    int children = 0;
+    for (int v : adj[u]) {
+        if (v == p) continue;                    // ignore parent edge
+        if (!vis[v]) {                           // tree edge
+            dfs(v, u); children++;
+            low[u] = min(low[u], low[v]);
+            if (low[v] &gt; d[u])  bridges.push_back({u, v});
+            if (p != -1 &amp;&amp; low[v] &gt;= d[u]) cut[u] = true;
+        } else                                   // back edge
+            low[u] = min(low[u], d[v]);
+    }
+    if (p == -1 &amp;&amp; children &gt;= 2) cut[u] = true;   // root rule
+}
+// for each unvisited s: dfs(s, -1);</pre></div>
+
+<script>
+const PSEUDO=["DFS(u, parent):","  visited[u]=true; d[u]=low[u]=++timer; push u onto S","  for each v in Adj[u]:","    if v == parent: continue","    else if v unvisited:            // tree edge","      DFS(v, u); children++","      low[u] = min(low[u], low[v])","      if low[v] > d[u]: (u,v) is a BRIDGE","      if u not root and low[v] >= d[u]: u is a CUTPOINT","    else if d[v] < d[u]:            // back edge","      low[u] = min(low[u], d[v])","  pop u from S","  if u is root and children >= 2: u is a CUTPOINT"];
+document.getElementById('pseudoStatic').textContent=PSEUDO.join('\n');
+const DEFPOS={A:[110,50],B:[170,170],C:[50,170],D:[290,170],E:[400,80],F:[400,260],G:[290,300]};
+const key=(a,b)=>a<b?a+'|'+b:b+'|'+a;
+let G,S,idx=0,timer=null;
+
+function parse(txt){
+  const es=[...txt.matchAll(/([A-Za-z0-9]+)\s*[-–,]\s*([A-Za-z0-9]+)/g)].map(m=>[m[1].toUpperCase(),m[2].toUpperCase()]).filter(e=>e[0]!==e[1]);
+  const adj={};es.forEach(([a,b])=>{(adj[a]=adj[a]||new Set()).add(b);(adj[b]=adj[b]||new Set()).add(a)});
+  const nodes=Object.keys(adj).sort();nodes.forEach(n=>adj[n]=[...adj[n]].sort());
+  const edges=[...new Set(es.map(e=>key(...e)))].map(k=>k.split('|'));
+  let pos;if(nodes.every(n=>DEFPOS[n])&&nodes.length===7)pos=DEFPOS;else{pos={};nodes.forEach((n,i)=>{const a=2*Math.PI*i/nodes.length-Math.PI/2;pos[n]=[260+170*Math.cos(a),170+135*Math.sin(a)]})}
+  return {nodes,adj,edges,pos};
+}
+function run(g){
+  const out=[];let t=0,d={},low={},st={},stk=[],ed={},br=[],cu=[],rows=[];
+  const snap=(msg,line,cur,focus,tr)=>out.push(JSON.parse(JSON.stringify({msg,line,cur,focus:focus||null,d,low,st,stk,ed,br,cu,rows,tr:tr||null})));
+  function dfs(u,p,root){
+    d[u]=low[u]=++t;st[u]='act';stk.push(u);
+    snap(`Discover ${u}: d[${u}] = low[${u}] = ${t}; push ${u} onto S.`,1,u,null,{a:`Discover ${u}`,c:`d[${u}]=low[${u}]=${t}`});
+    let ch=0;
+    for(const v of g.adj[u]){
+      const k=key(u,v);
+      if(v===p){snap(`Edge ${u}–${v} leads back to the parent: ignore it.`,3,u,[u,v]);continue}
+      if(!(v in d)){
+        ed[k]='tree';snap(`${v} is unvisited, so ${u}→${v} is a tree edge. Recurse into ${v}.`,4,u,[u,v]);
+        dfs(v,u,false);ch++;
+        const o=low[u];low[u]=Math.min(low[u],low[v]);
+        snap(`Return from child ${v}: low[${u}] = min(${o}, low[${v}]=${low[v]}) = ${low[u]}.`,6,u,[u,v],{a:`Return from ${v}`,c:`low[${u}]=min(${o},${low[v]})=${low[u]}`});
+        const b=low[v]>d[u],c=!root&&low[v]>=d[u];
+        if(b)br.push(k);if(c&&!cu.includes(u))cu.push(u);
+        rows.push({u,v,lv:low[v],du:d[u],b,c,root});
+        snap(`Test ${u}→${v}: low[${v}]=${low[v]} vs d[${u}]=${d[u]}. `+(b?`${low[v]} > ${d[u]} so ${u}${v} is a BRIDGE. `:`${low[v]} ≤ ${d[u]} so not a bridge. `)+(root?`${u} is the root, so judged only by its child count.`:c?`${low[v]} ≥ ${d[u]} so ${u} is a CUTPOINT.`:`${low[v]} < ${d[u]} so no cutpoint here.`),b?7:8,u,[u,v]);
+      }else if(d[v]<d[u]){
+        ed[k]='back';const o=low[u];low[u]=Math.min(low[u],d[v]);
+        snap(`${v} is visited and is an ancestor (d[${v}]=${d[v]} < d[${u}]=${d[u]}): ${u}${v} is a BACK EDGE. low[${u}] = min(${o}, ${d[v]}) = ${low[u]}.`,10,u,[u,v],{a:`Test back edge ${u}${v}`,c:`low[${u}]=min(${o},d[${v}]=${d[v]})=${low[u]}`});
+      }else snap(`${v} is a finished descendant (this is the other end of back edge ${v}${u}, already used): nothing to do.`,9,u,[u,v]);
+    }
+    stk.pop();st[u]='done';
+    snap(`Pop ${u} from S. Final low[${u}] = ${low[u]}.`,11,u,null,{a:`Pop ${u}`,c:`low[${u}]=${low[u]}`});
+    if(root){const c=ch>=2;if(c)cu.push(u);snap(`${u} is the root with ${ch} DFS child${ch==1?'':'ren'}: `+(c?'at least 2, so it is a CUTPOINT.':'fewer than 2, so it is NOT a cutpoint.'),12,u);}
+  }
+  snap('Start: all vertices unvisited. Neighbours are explored in lexicographic order.',0,null);
+  for(const n of g.nodes)if(!(n in d))dfs(n,null,true);
+  snap('Done. All bridges and cutpoints are found.',12,null);
+  return out;
+}
+const $=id=>document.getElementById(id);
+function pill(a){return a.length?a.map(x=>`<span class="pill">${x.replace('|','')}</span>`).join(''):'<span class="no">none yet</span>'}
+function render(){
+  const s=S[idx];$('msg').textContent=s.msg;$('scrub').value=idx;$('cnt').textContent=`step ${idx} / ${S.length-1}`;
+  $('pseudo').innerHTML=PSEUDO.map((l,i)=>`<div class="${i===s.line?'on':''}" style="padding:1px 8px;white-space:pre;border-left:3px solid ${i===s.line?'var(--acc)':'transparent'};background:${i===s.line?'var(--hl)':'none'}">${l.replace(/</g,'&lt;')}</div>`).join('');
+  let h='';
+  G.edges.forEach(([a,b])=>{const k=key(a,b),c=s.ed[k],br=s.br.includes(k),f=s.focus&&key(...s.focus)===k;
+    const col=br?'var(--acc)':f?'var(--blue)':'var(--ink)';
+    h+=`<line x1="${G.pos[a][0]}" y1="${G.pos[a][1]}" x2="${G.pos[b][0]}" y2="${G.pos[b][1]}" stroke="${col}" stroke-width="${br?5:f?4:2}" stroke-dasharray="${c==='back'?'7 5':''}" opacity="${c||f?1:.35}"/>`});
+  G.nodes.forEach(n=>{const [x,y]=G.pos[n],st=s.st[n];
+    const fill=s.cur===n?'var(--acc)':st==='act'?'var(--bl)':st==='done'?'var(--mute)':'var(--card)';
+    const cut=s.cu.includes(n);
+    h+=`${cut?`<circle cx="${x}" cy="${y}" r="29" fill="none" stroke="var(--acc)" stroke-width="3"/>`:''}<circle cx="${x}" cy="${y}" r="22" fill="${fill}" stroke="var(--ink)" stroke-width="2"/><text x="${x}" y="${y+6}" text-anchor="middle" font-size="18" font-weight="600" fill="${st==='done'||s.cur===n?'#fff':'var(--ink)'}">${n}</text>`;
+    if(st)h+=`<text x="${x}" y="${y+44}" text-anchor="middle" font-size="12" fill="var(--ink)">d=${s.d[n]} low=${s.low[n]}</text>`});
+  $('svg').innerHTML=h;
+  $('stack').innerHTML=s.stk.length?s.stk.map(x=>`<span>${x}</span>`).join('<b>→</b>'):'<span class="no" style="border-style:dashed;background:none">empty</span>';
+  $('dl').innerHTML='<tr><th>v</th>'+G.nodes.map(n=>`<th>${n}</th>`).join('')+'</tr><tr><th>d</th>'+G.nodes.map(n=>`<td>${s.d[n]??'–'}</td>`).join('')+'</tr><tr><th>low</th>'+G.nodes.map(n=>`<td>${s.low[n]??'–'}</td>`).join('')+'</tr>';
+  $('log').innerHTML=S.slice(0,idx+1).map((x,i)=>`<li class="${i===idx?'cur':''}">${x.msg}</li>`).join('');$('log').lastElementChild.scrollIntoView({block:'nearest'});
+  const rows=s.rows;
+  $('tb').innerHTML='<tr><th>edge u→v</th><th>low[v]</th><th>d[u]</th><th>low[v] > d[u]?</th><th>result</th></tr>'+(rows.map(r=>`<tr><td>${r.u}→${r.v}</td><td>${r.lv}</td><td>${r.du}</td><td>${r.lv} ${r.b?'>':'≤'} ${r.du}</td><td class="${r.b?'yes':'no'}">${r.b?'Bridge':'No'}</td></tr>`).join('')||'<tr><td colspan="5" class="no">no tree edge tested yet</td></tr>');
+  $('tc').innerHTML='<tr><th>u</th><th>child v</th><th>low[v]</th><th>d[u]</th><th>result</th></tr>'+(rows.map(r=>`<tr><td>${r.u}</td><td>${r.v}</td><td>${r.lv}</td><td>${r.du}</td><td class="${r.c?'yes':'no'}">${r.root?'root: count children':r.c?`${r.lv} ≥ ${r.du}: ${r.u} cutpoint`:`${r.lv} < ${r.du}: No`}</td></tr>`).join('')||'<tr><td colspan="5" class="no">no tree edge tested yet</td></tr>');
+  $('bres').innerHTML=pill(s.br);$('cres').innerHTML=pill(s.cu);
+  const tr=S.slice(0,idx+1).filter(x=>x.tr);
+  $('trace').innerHTML='<tr><th>#</th><th>Action</th><th>Stack S after</th><th>d / low computation</th></tr>'+tr.map((x,i)=>`<tr><td>${i+1}</td><td>${x.tr.a}</td><td>${x.stk.join(', ')||'∅'}</td><td>${x.tr.c}</td></tr>`).join('');
+}
+function go(i){idx=Math.max(0,Math.min(S.length-1,i));render();if(idx===S.length-1)stop()}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='▶ Play'}
+function load(txt){stop();G=parse(txt);if(G.nodes.length<2){$('msg').textContent='Enter edges like A-B, B-C';return}S=run(G);$('scrub').max=S.length-1;
+  $('final').style.display=(G.nodes.join()==='A,B,C,D,E,F,G'&&G.edges.length===8)?'':'none';go(0)}
+$('load').onclick=()=>load($('edges').value);
+$('defb').onclick=()=>{$('edges').value='A-B, A-C, B-C, B-D, D-E, D-F, E-F, D-G';load($('edges').value)};
+$('next').onclick=()=>go(idx+1);$('prev').onclick=()=>go(idx-1);$('first').onclick=()=>go(0);$('last').onclick=()=>go(S.length-1);
+$('scrub').oninput=e=>go(+e.target.value);
+$('play').onclick=()=>{if(timer)return stop();if(idx>=S.length-1)idx=0;$('play').textContent='⏸ Pause';timer=setInterval(()=>go(idx+1),1100)};
+load($('edges').value);
+</script>
+</main></body></html>

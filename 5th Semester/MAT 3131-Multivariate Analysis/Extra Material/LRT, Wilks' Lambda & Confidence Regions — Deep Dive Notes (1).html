@@ -1,0 +1,1189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LRT, Wilks' Lambda & Confidence Regions — Deep Dive Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;0,700;1,400&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<script>
+MathJax = {
+  tex: { inlineMath: [['\\(','\\)']], displayMath: [['\\[','\\]']] },
+  options: { skipHtmlTags: ['script','noscript','style','textarea'] }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-chtml.min.js"></script>
+<style>
+:root {
+  --bg: #F0F4FA;
+  --card: #FFFFFF;
+  --sidebar-bg: #0F2340;
+  --sidebar-text: #C0D3EA;
+  --sidebar-hover: #1A3660;
+  --text: #1B2536;
+  --muted: #556070;
+  --border: #DCE4F0;
+  --accent: #1A4DBD;
+
+  /* box themes */
+  --def-bg:#FFF8E1; --def-b:#D4A017; --def-h:#6B4F00;
+  --thm-bg:#EBF3FF; --thm-b:#1A4DBD; --thm-h:#0C2D7A;
+  --proof-bg:#EFFBF3; --proof-b:#16A34A; --proof-h:#0B4F26;
+  --key-bg:#F3EEFF; --key-b:#7C3AED; --key-h:#4A1D96;
+  --rem-bg:#FFF0F0; --rem-b:#DC2626; --rem-h:#7F1D1D;
+  --analogy-bg:#F0FAF6; --analogy-b:#0D9488; --analogy-h:#064E3B;
+  --warn-bg:#FFF7ED; --warn-b:#EA580C; --warn-h:#7C2D12;
+  --eg-bg:#F8FAFF; --eg-b:#6B8FD4; --eg-h:#2A4A8A;
+
+  --sidebar-w: 272px;
+  --content-max: 840px;
+}
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;font-size:16px;}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);display:flex;min-height:100vh;}
+
+/* ── Sidebar ── */
+#sidebar{width:var(--sidebar-w);background:var(--sidebar-bg);position:fixed;top:0;left:0;height:100vh;overflow-y:auto;padding:26px 0 40px;z-index:100;}
+#sidebar::-webkit-scrollbar{width:4px;}
+#sidebar::-webkit-scrollbar-thumb{background:#2A4A70;border-radius:4px;}
+.sb-title{font-family:'Lora',serif;color:#fff;font-size:.92rem;font-weight:700;padding:0 20px 5px;border-bottom:1px solid #1E3860;margin-bottom:6px;}
+.sb-sub{color:#6A90B8;font-size:.7rem;padding:0 20px 18px;line-height:1.4;}
+.nav-group{padding:6px 0;}
+.nav-lbl{font-size:.62rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#3E6090;padding:4px 20px;margin-top:6px;}
+.nav-a{display:block;padding:6px 20px 6px 24px;color:var(--sidebar-text);text-decoration:none;font-size:.78rem;border-left:2px solid transparent;transition:all .14s;line-height:1.35;}
+.nav-a:hover{background:var(--sidebar-hover);color:#E0EEFF;}
+.nav-a.active{color:#fff;border-left-color:#5B9BF8;background:#1A3660;font-weight:500;}
+.nav-a.sub{padding-left:36px;font-size:.73rem;color:#7AA8CC;}
+
+/* ── Main ── */
+#main{margin-left:var(--sidebar-w);flex:1;padding:0 26px 80px;}
+.inner{max-width:var(--content-max);margin:0 auto;}
+
+/* ── Hero ── */
+.hero{background:linear-gradient(135deg,#0A1F3D 0%,#0F3070 55%,#1A4A90 100%);color:#fff;padding:52px 44px 44px;margin:0 -26px 42px;border-bottom:3px solid #2060CC;}
+.hero-eye{font-size:.68rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#7BB3F8;margin-bottom:14px;}
+.hero h1{font-family:'Lora',serif;font-size:2.05rem;font-weight:700;line-height:1.22;margin-bottom:13px;}
+.hero-desc{color:#A9C5E8;font-size:.9rem;line-height:1.68;max-width:620px;margin-bottom:22px;}
+.chips{display:flex;gap:9px;flex-wrap:wrap;}
+.chip{background:rgba(255,255,255,.11);color:#C5DDF8;border:1px solid rgba(255,255,255,.2);border-radius:100px;padding:4px 13px;font-size:.7rem;font-weight:500;}
+
+/* ── Section headers ── */
+.part-tag{display:inline-block;font-size:.66rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#1A4DBD;background:#EBF3FF;border-radius:4px;padding:2px 10px;margin-bottom:12px;}
+h2.sh{font-family:'Lora',serif;font-size:1.5rem;font-weight:700;color:#0C1B30;line-height:1.28;padding-top:4px;margin-bottom:6px;}
+h2.sh::before{content:'';display:block;width:34px;height:3px;background:#1A4DBD;margin-bottom:13px;border-radius:2px;}
+h3.ss{font-family:'Lora',serif;font-size:1.1rem;font-weight:600;color:#0F2D60;margin:26px 0 9px;}
+.si{color:var(--muted);font-size:.88rem;line-height:1.72;margin-bottom:20px;}
+p{font-size:.9rem;line-height:1.78;color:var(--text);margin-bottom:12px;}
+.lead{font-size:.96rem;line-height:1.8;color:#253045;font-weight:400;}
+
+/* ── Boxes ── */
+.box{border-radius:8px;border-left:4px solid;padding:15px 20px;margin:18px 0;}
+.bh{font-size:.66rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;margin-bottom:9px;display:flex;align-items:center;gap:7px;}
+.bh::before{content:'';width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+.box p,.box li{font-size:.87rem;line-height:1.72;color:var(--text);}
+.box ul,.box ol{padding-left:20px;}.box li{margin-bottom:4px;}
+
+.def{background:var(--def-bg);border-color:var(--def-b);}.def .bh{color:var(--def-h);}.def .bh::before{background:var(--def-b);}
+.thm{background:var(--thm-bg);border-color:var(--thm-b);}.thm .bh{color:var(--thm-h);}.thm .bh::before{background:var(--thm-b);}
+.proof{background:var(--proof-bg);border-color:var(--proof-b);}.proof .bh{color:var(--proof-h);}.proof .bh::before{background:var(--proof-b);}
+.key{background:var(--key-bg);border-color:var(--key-b);}.key .bh{color:var(--key-h);}.key .bh::before{background:var(--key-b);}
+.rem{background:var(--rem-bg);border-color:var(--rem-b);}.rem .bh{color:var(--rem-h);}.rem .bh::before{background:var(--rem-b);}
+.analogy{background:var(--analogy-bg);border-color:var(--analogy-b);}.analogy .bh{color:var(--analogy-h);}.analogy .bh::before{background:var(--analogy-b);}
+.warn{background:var(--warn-bg);border-color:var(--warn-b);}.warn .bh{color:var(--warn-h);}.warn .bh::before{background:var(--warn-b);}
+.eg{background:var(--eg-bg);border-color:var(--eg-b);}.eg .bh{color:var(--eg-h);}.eg .bh::before{background:var(--eg-b);}
+
+/* ── Step derivation ── */
+.drv{background:#F6F9FF;border:1px solid #B8CCEE;border-radius:8px;padding:0;margin:18px 0;overflow:hidden;}
+.drv-title{font-size:.7rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#2A4A8A;padding:10px 20px 9px;background:#EDF3FF;border-bottom:1px solid #C8DAEF;}
+.step{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid #DBE8F5;}
+.step:last-child{border-bottom:none;}
+.sm{padding:13px 20px;font-size:.91rem;background:#F8FAFF;border-right:1px solid #D0DDEE;overflow-x:auto;}
+.sr{padding:13px 16px;font-size:.79rem;color:#2A4678;line-height:1.62;background:#FDFEFF;}
+.sr strong{display:block;font-size:.65rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#1A4DBD;margin-bottom:3px;}
+
+/* ── Tables ── */
+.tbl{width:100%;border-collapse:collapse;font-size:.84rem;margin:16px 0;border-radius:8px;overflow:hidden;border:1px solid var(--border);}
+.tbl th{background:#0F2340;color:#fff;padding:10px 15px;font-weight:600;font-size:.76rem;text-align:left;}
+.tbl td{padding:10px 15px;border-bottom:1px solid var(--border);line-height:1.55;vertical-align:middle;}
+.tbl tr:nth-child(even) td{background:#F3F7FF;}
+.tbl tr:last-child td{border-bottom:none;}
+.tbl td:first-child{font-weight:500;color:#0F2D60;}
+
+/* ── Result bar ── */
+.rbar{background:linear-gradient(90deg,#0A1F3D,#1A3A6B);color:#fff;border-radius:8px;padding:16px 22px;margin:20px 0;}
+.rbar .rl{font-size:.63rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#7BAAF5;margin-bottom:7px;}
+.rbar p{font-size:.85rem;color:#B8D4F0;margin-top:6px;}
+
+/* ── Decision diagram ── */
+.decision{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:18px 0;}
+.dc{border-radius:8px;padding:16px 18px;border:1px solid;}
+.dc-good{background:#EFFBF3;border-color:#16A34A;}
+.dc-bad{background:#FFF0F0;border-color:#DC2626;}
+.dc-label{font-size:.68rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px;}
+.dc-good .dc-label{color:#0B4F26;}
+.dc-bad .dc-label{color:#7F1D1D;}
+.dc p{font-size:.83rem;line-height:1.6;}
+
+/* ── Info grid ── */
+.igrid{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin:18px 0;}
+.icard{background:#fff;border:1px solid var(--border);border-radius:8px;padding:14px 17px;box-shadow:0 1px 3px rgba(0,0,0,.04);}
+.icard .il{font-size:.65rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;}
+.icard .ic{font-size:.86rem;line-height:1.6;}
+
+/* ── Notation ── */
+.nrow{display:flex;align-items:flex-start;gap:14px;padding:8px 0;border-bottom:1px solid var(--border);font-size:.85rem;}
+.nrow:last-child{border-bottom:none;}
+.nsym{min-width:110px;font-family:'JetBrains Mono',monospace;color:#1A3A8A;font-size:.8em;}
+.ndesc{color:var(--muted);line-height:1.55;}
+
+/* ── QED ── */
+.qed{text-align:right;font-style:italic;color:var(--proof-h);font-size:.84rem;padding:8px 20px 10px;}
+
+/* ── Separator ── */
+hr.sep{border:none;border-top:1px solid var(--border);margin:46px 0;}
+
+/* ── Example box with numbering ── */
+.ex-header{background:#1A3060;color:#fff;border-radius:6px 6px 0 0;padding:10px 18px;font-size:.75rem;font-weight:600;letter-spacing:.05em;}
+.ex-body{background:#fff;border:1px solid #1A3060;border-top:none;border-radius:0 0 6px 6px;padding:18px 20px;margin-bottom:20px;}
+.ex-body p,.ex-body li{font-size:.87rem;line-height:1.72;}
+.ex-step{background:#F3F7FF;border-left:3px solid #1A4DBD;margin:12px 0;padding:10px 14px;border-radius:0 6px 6px 0;font-size:.86rem;}
+.ex-step .es-label{font-size:.63rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#1A4DBD;margin-bottom:5px;}
+
+/* ── Final answer highlight ── */
+.final-ans{background:linear-gradient(135deg,#1A3060,#0F4A90);border-radius:8px;padding:18px 22px;margin:18px 0;color:#fff;}
+.final-ans .fa-label{font-size:.64rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#7BB8FA;margin-bottom:8px;}
+
+/* ── Number line visual ── */
+.nline{display:flex;align-items:center;justify-content:center;gap:0;margin:16px 0;padding:10px 0;}
+.nl-seg{height:4px;background:#CBD5E1;}
+.nl-center{height:4px;background:#1A4DBD;flex:1;max-width:200px;}
+.nl-dot{width:12px;height:12px;border-radius:50%;background:#1A4DBD;margin:0 -1px;flex-shrink:0;}
+.nl-label{font-size:.72rem;color:var(--muted);text-align:center;margin-top:4px;}
+.nl-wrap{text-align:center;}
+
+section{margin-bottom:50px;}
+
+@media(max-width:900px){
+  #sidebar{display:none;}
+  #main{margin-left:0;}
+  .step{grid-template-columns:1fr;}
+  .sm{border-right:none;border-bottom:1px solid #D0DDEE;}
+  .igrid,.decision{grid-template-columns:1fr;}
+  .hero{padding:34px 18px 28px;margin:0 -26px 32px;}
+  h2.sh{font-size:1.28rem;}
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════ SIDEBAR ═══════ -->
+<nav id="sidebar">
+  <div class="sb-title">Multivariate Analysis</div>
+  <div class="sb-sub">LRT · Wilks' Λ · Confidence Regions<br>Manipal Institute of Technology</div>
+
+  <div class="nav-group">
+    <div class="nav-lbl">Part I — LRT</div>
+    <a class="nav-a" href="#lrt-intro">Motivation &amp; Setup</a>
+    <a class="nav-a" href="#lrt-idea">Core Idea</a>
+    <a class="nav-a" href="#lrt-def">LRT Definition</a>
+    <a class="nav-a" href="#lrt-interpret">Interpretation</a>
+    <a class="nav-a" href="#lrt-why-mv">Why LRT in MVA</a>
+  </div>
+
+  <div class="nav-group">
+    <div class="nav-lbl">Part II — LRT Derivation</div>
+    <a class="nav-a" href="#lrt-setup">MVN Likelihood Setup</a>
+    <a class="nav-a" href="#unrestricted">Unrestricted MLE</a>
+    <a class="nav-a sub" href="#trace-trick">→ Trace trick</a>
+    <a class="nav-a" href="#restricted">Restricted MLE (H₀)</a>
+    <a class="nav-a" href="#lrt-stat">Computing Λ</a>
+  </div>
+
+  <div class="nav-group">
+    <div class="nav-lbl">Part III — Wilks' Lambda</div>
+    <a class="nav-a" href="#wilks">Definition &amp; Rule</a>
+  </div>
+
+  <div class="nav-group">
+    <div class="nav-lbl">Part IV — Confidence Regions</div>
+    <a class="nav-a" href="#cr-univariate">Univariate CI Review</a>
+    <a class="nav-a" href="#cr-motivation">From CI to CR</a>
+    <a class="nav-a" href="#cr-hotelling">Hotelling's T² CR</a>
+    <a class="nav-a" href="#cr-formula">CR Formula</a>
+  </div>
+
+  <div class="nav-group">
+    <div class="nav-lbl">Part V — Worked Example</div>
+    <a class="nav-a" href="#ex-problem">Problem Statement</a>
+    <a class="nav-a" href="#ex-solution">Full Solution</a>
+    <a class="nav-a" href="#ex-cr">Setting Up the CR</a>
+  </div>
+
+  <div class="nav-group">
+    <div class="nav-lbl">Appendix</div>
+    <a class="nav-a" href="#summary-table">Summary Table</a>
+    <a class="nav-a" href="#notation">Notation Guide</a>
+  </div>
+</nav>
+
+<!-- ═══════ MAIN ═══════ -->
+<main id="main">
+<div class="inner">
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-eye">Multivariate Analysis — Deep Dive Notes</div>
+  <h1>Likelihood Ratio Tests, Wilks' Lambda<br>&amp; Confidence Regions</h1>
+  <p class="hero-desc">
+    A rigorous treatment of the Likelihood Ratio Test with full derivation for the multivariate normal,
+    Wilks' Lambda statistic, and the extension of confidence intervals to multivariate confidence regions —
+    complete with a fully worked two-sample example.
+  </p>
+  <div class="chips">
+    <span class="chip">Likelihood Ratio Test</span>
+    <span class="chip">Full Derivation</span>
+    <span class="chip">Wilks' Lambda</span>
+    <span class="chip">Confidence Regions</span>
+    <span class="chip">Hotelling's T²</span>
+    <span class="chip">Worked Example</span>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════
+     PART I — LRT MOTIVATION
+     ═══════════════════════════════════ -->
+
+<section id="lrt-intro">
+  <div class="part-tag">Part I · Likelihood Ratio Tests</div>
+  <h2 class="sh">1. Motivation and Setup</h2>
+
+  <p class="lead">
+    Until now, hypothesis testing meant computing a specific statistic: <strong>t</strong>, <strong>F</strong>,
+    or <strong>Hotelling's T²</strong> — each designed for a particular kind of hypothesis.
+    The <strong>Likelihood Ratio Test (LRT)</strong> is a single, unified, general-purpose framework
+    that can handle virtually any hypothesis about any parameter.
+  </p>
+
+  <div class="box def">
+    <div class="bh">Parameter Space Setup</div>
+    <p>Every LRT involves two nested parameter spaces:</p>
+    <ul>
+      <li><strong>Full model:</strong> \(\theta \in \Theta\) — parameter can take any value in the whole space</li>
+      <li><strong>Under H₀:</strong> \(\theta \in \Theta_0\) — null hypothesis restricts the parameter to a subset</li>
+      <li><strong>Relationship:</strong> \(\Theta_0 \subseteq \Theta\) (the null is always a restriction)</li>
+    </ul>
+    <p style="margin-top:10px;">The null hypothesis puts <em>restrictions</em> on the possible values of the parameters. The alternative allows more freedom.</p>
+  </div>
+
+  <div class="box eg">
+    <div class="bh">Motivating Example — Normal Distribution</div>
+    <p><strong>Full model:</strong> \(\mu\) can be any value (e.g., \(\mu > 0\)) — no restriction</p>
+    <p><strong>Under H₀:</strong> \(\mu = 10\) — we impose a specific value</p>
+    <p style="margin-top:10px;">
+      The question is: <em>which model fits the data better?</em>
+      The unrestricted model, where \(\mu\) can adjust freely to fit the data,
+      or the restricted model where we <strong>force</strong> \(\mu = 10\)?
+    </p>
+    <p>The unrestricted model will <em>always</em> fit at least as well — this is the key insight of LRT.</p>
+  </div>
+</section>
+
+<!-- ─── Core Idea ─── -->
+<section id="lrt-idea">
+  <h2 class="sh">2. The Core Idea Behind LRT</h2>
+
+  <p>
+    We compare the <strong>best possible fit</strong> under the null hypothesis against the
+    <strong>best possible fit</strong> when the parameters are completely free.
+  </p>
+
+  <div class="box thm">
+    <div class="bh">Two Maximizations</div>
+    <ul>
+      <li><strong>Under the full model:</strong> Maximize \(L(\theta)\) over <em>all</em> possible values → \(\displaystyle\sup_{\theta \in \Theta} L(\theta)\)</li>
+      <li><strong>Under H₀:</strong> Maximize \(L(\theta)\) subject to the restriction → \(\displaystyle\sup_{\theta \in \Theta_0} L(\theta)\)</li>
+    </ul>
+    <p style="margin-top:10px;">Then we <strong>compare</strong> these two maximum likelihoods.</p>
+  </div>
+</section>
+
+<!-- ─── LRT Definition ─── -->
+<section id="lrt-def">
+  <h2 class="sh">3. The Likelihood Ratio — Definition</h2>
+
+  <div class="box key">
+    <div class="bh">Definition — Likelihood Ratio Statistic</div>
+    \[
+      \Lambda = \frac{\text{Maximum likelihood under } H_0}{\text{Maximum likelihood under full model}}
+      = \frac{\text{Restricted}}{\text{Unrestricted}}
+    \]
+    \[
+      \boxed{\Lambda = \frac{\displaystyle\sup_{\theta \in \Theta_0} L(\theta)}{\displaystyle\sup_{\theta \in \Theta}\, L(\theta)}}
+    \]
+  </div>
+
+  <h3 class="ss">Why is \(0 \leq \Lambda \leq 1\)?</h3>
+
+  <div class="drv">
+    <div class="drv-title">Proof That Λ ∈ [0, 1]</div>
+    <div class="step">
+      <div class="sm">\(\Theta_0 \subseteq \Theta\)</div>
+      <div class="sr"><strong>Setup</strong>The null parameter space is a subset of the full space — every restricted point is also a full-model point.</div>
+    </div>
+    <div class="step">
+      <div class="sm">\(\displaystyle\sup_{\theta\in\Theta_0} L(\theta) \leq \sup_{\theta\in\Theta} L(\theta)\)</div>
+      <div class="sr"><strong>Consequence</strong>Since we are maximizing over a larger set in the denominator, the denominator is at least as large as the numerator. Restricting can only hurt or not change the fit.</div>
+    </div>
+    <div class="step">
+      <div class="sm">\(\therefore \quad 0 \leq \Lambda \leq 1\)</div>
+      <div class="sr"><strong>Conclusion</strong>The numerator ≤ denominator (both positive), so the ratio lies in [0,1].</div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── Interpretation ─── -->
+<section id="lrt-interpret">
+  <h2 class="sh">4. Interpreting Λ</h2>
+
+  <div class="decision">
+    <div class="dc dc-good">
+      <div class="dc-label">✓ Λ ≈ 1 → Do NOT Reject H₀</div>
+      <p>
+        H₀ is <strong>true or close to true</strong>.
+        The restriction imposed by H₀ doesn't hurt the fit much.
+        \(\ell_0 \approx \ell_\text{full}\)
+        <br><br>
+        The restricted and unrestricted models achieve nearly the same maximum likelihood — the data is consistent with H₀.
+      </p>
+    </div>
+    <div class="dc dc-bad">
+      <div class="dc-label">✗ Λ ≈ 0 → Reject H₀</div>
+      <p>
+        H₀ is <strong>not supported by the data</strong>.
+        Forcing the restriction makes the likelihood much smaller.
+        \(\ell_0 \ll \ell_\text{full}\)
+        <br><br>
+        The unrestricted model fits dramatically better — the restriction is incompatible with the data.
+      </p>
+    </div>
+  </div>
+
+  <div class="box rem">
+    <div class="bh">Core Principle</div>
+    <p>
+      <em>"The smaller the likelihood ratio, the stronger the evidence against H₀."</em>
+      <br><br>
+      We reject H₀ when \(\Lambda\) is sufficiently small (below some critical value \(c\)).
+    </p>
+  </div>
+
+  <div class="box analogy">
+    <div class="bh">Intuition Summary</div>
+    <table class="tbl" style="margin:4px 0 0;">
+      <thead><tr><th>Λ Value</th><th>Interpretation</th><th>Decision</th></tr></thead>
+      <tbody>
+        <tr><td>\(\Lambda \approx 1\)</td><td>Restriction barely hurts fit — H₀ is plausible</td><td>Fail to reject H₀</td></tr>
+        <tr><td>\(\Lambda \approx 0\)</td><td>Restriction kills the fit — H₀ is implausible</td><td>Reject H₀</td></tr>
+        <tr><td>\(0 < \Lambda < c\)</td><td>Evidence against H₀ exceeds threshold</td><td>Reject H₀ at level α</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ─── Why LRT in Multivariate ─── -->
+<section id="lrt-why-mv">
+  <h2 class="sh">5. Why Study LRT in Multivariate Analysis?</h2>
+
+  <p>
+    Hotelling's T² was specifically designed to test mean vectors. But multivariate analysis
+    involves far more than just means — and we need one general framework.
+  </p>
+
+  <div class="box def">
+    <div class="bh">Types of Multivariate Hypotheses LRT Can Handle</div>
+    <ul>
+      <li>\(H_0: \boldsymbol{\mu} = \boldsymbol{\mu}_0\) — Testing a specific mean vector (what T² does)</li>
+      <li>\(H_0: \Sigma = \Sigma_0\) — Testing a specific covariance structure</li>
+      <li>\(H_0:\) Equality of covariance matrices across populations</li>
+      <li>\(H_0:\) Restrictions on correlations between variables</li>
+      <li>Any other restriction on multivariate parameters</li>
+    </ul>
+    <p style="margin-top:8px;">LRT gives a <strong>much more general framework</strong> that unifies all of these under one principle.</p>
+  </div>
+</section>
+
+<hr class="sep">
+
+<!-- ═══════════════════════════════════
+     PART II — FULL DERIVATION
+     ═══════════════════════════════════ -->
+
+<section id="lrt-setup">
+  <div class="part-tag">Part II · LRT Derivation for Multivariate Normal</div>
+  <h2 class="sh">6. Multivariate Normal Likelihood Setup</h2>
+
+  <div class="box def">
+    <div class="bh">Setup</div>
+    <p>Let \(X_1, X_2, \ldots, X_n \overset{iid}{\sim} N_p(\boldsymbol{\mu}, \Sigma)\). The likelihood function is:</p>
+    \[
+      L(\boldsymbol{\mu}, \Sigma) = \frac{1}{(2\pi)^{np/2}|\Sigma|^{n/2}}
+      \exp\!\left[-\frac{1}{2}\sum_{j=1}^n (X_j - \boldsymbol{\mu})'\Sigma^{-1}(X_j - \boldsymbol{\mu})\right]
+    \]
+    <p style="margin-top:8px;">Under the full parameter space \(\Theta = \{(\boldsymbol{\mu}, \Sigma)\}\), the MLEs are:</p>
+    \[
+      \hat{\boldsymbol{\mu}} = \bar{X} = \frac{1}{n}\sum_{j=1}^n X_j, \qquad
+      \hat{\Sigma} = \frac{1}{n}\sum_{j=1}^n (X_j - \bar{X})(X_j - \bar{X})' \quad \cdots (1)
+    \]
+  </div>
+</section>
+
+<!-- ─── Trace trick + Unrestricted MLE ─── -->
+<section id="unrestricted">
+  <h2 class="sh">7. Unrestricted Maximum Likelihood</h2>
+
+  <h3 class="ss" id="trace-trick">Step A: The Trace Trick (Simplifying the Exponent)</h3>
+
+  <div class="box def">
+    <div class="bh">Lemma — Scalar as Trace</div>
+    <p>Let \(A\) be a \(k\times k\) symmetric matrix and \(x\) a \(k\times 1\) vector. Then:</p>
+    \[x'Ax = \text{tr}(x'Ax) = \text{tr}(Axx')\]
+    <p>The second equality uses the <strong>cyclic property</strong> of trace: \(\text{tr}(XYZ) = \text{tr}(ZXY)\).</p>
+  </div>
+
+  <div class="drv">
+    <div class="drv-title">Simplifying the Quadratic Sum in the Exponent</div>
+    <div class="step">
+      <div class="sm">\(\displaystyle\sum_{j=1}^n (X_j-\bar{X})'\hat{\Sigma}^{-1}(X_j-\bar{X})\)</div>
+      <div class="sr"><strong>Starting Expression</strong>This is the quadratic sum in the exponent of the likelihood, evaluated at the MLE.</div>
+    </div>
+    <div class="step">
+      <div class="sm">\(= \displaystyle\sum_{j=1}^n \text{tr}\!\left[\hat{\Sigma}^{-1}(X_j-\bar{X})(X_j-\bar{X})'\right]\)</div>
+      <div class="sr"><strong>Apply Trace Trick</strong>Each scalar term \(v'\hat\Sigma^{-1}v = \text{tr}(\hat\Sigma^{-1}vv')\) by the cyclic property.</div>
+    </div>
+    <div class="step">
+      <div class="sm">\(= \text{tr}\!\left[\hat{\Sigma}^{-1}\underbrace{\sum_{j=1}^n(X_j-\bar{X})(X_j-\bar{X})'}_{\;=\;n\hat{\Sigma}\text{ by eq.(1)}}\right]\)</div>
+      <div class="sr"><strong>Move trace outside sum</strong>By linearity of trace. Then recognize the inner sum is \(n\hat\Sigma\) by the MLE formula (1).</div>
+    </div>
+    <div class="step">
+      <div class="sm">\(= \text{tr}\!\left[\hat{\Sigma}^{-1} \cdot n\hat{\Sigma}\right] = \text{tr}[n \cdot I_p] = n \cdot \text{tr}(I_p)\)</div>
+      <div class="sr"><strong>Simplify matrix product</strong>\(\hat\Sigma^{-1}\hat\Sigma = I_p\). So we get \(\text{tr}(nI_p)\).</div>
+    </div>
+    <div class="step">
+      <div class="sm">\(= np\)</div>
+      <div class="sr"><strong>Final Value</strong>\(\text{tr}(I_p) = p\) (sum of \(p\) ones on diagonal). The entire quadratic sum collapses to the constant \(np\)!</div>
+    </div>
+  </div>
+
+  <p>Substituting this back into the likelihood at the MLEs:</p>
+
+  <div class="rbar">
+    <div class="rl">Unrestricted Maximum Likelihood (Eq. 2)</div>
+    \[
+      \max_{\boldsymbol{\mu},\Sigma} L(\boldsymbol{\mu},\Sigma) = L(\hat{\boldsymbol{\mu}}, \hat{\Sigma})
+      = \frac{1}{(2\pi)^{np/2}|\hat{\Sigma}|^{n/2}} \exp\!\left(-\frac{np}{2}\right)
+    \]
+    <p>This is the <strong>denominator</strong> of the likelihood ratio Λ.</p>
+  </div>
+</section>
+
+<!-- ─── Restricted MLE ─── -->
+<section id="restricted">
+  <h2 class="sh">8. Restricted Maximum Likelihood Under H₀</h2>
+
+  <p>
+    We test \(H_0: \boldsymbol{\mu} = \boldsymbol{\mu}_0\) vs \(H_1: \boldsymbol{\mu} \neq \boldsymbol{\mu}_0\).
+    Under H₀, the mean is fixed at \(\boldsymbol{\mu}_0\) — it is no longer a free parameter.
+    We only need to maximize over \(\Sigma\).
+  </p>
+
+  <div class="box thm">
+    <div class="bh">Restricted Likelihood</div>
+    <p>With \(\boldsymbol{\mu}\) fixed at \(\boldsymbol{\mu}_0\):</p>
+    \[
+      L(\boldsymbol{\mu}_0, \Sigma) = \frac{1}{(2\pi)^{np/2}|\Sigma|^{n/2}}
+      \exp\!\left[-\frac{1}{2}\sum_j (X_j-\boldsymbol{\mu}_0)'\Sigma^{-1}(X_j-\boldsymbol{\mu}_0)\right]
+    \]
+    <p>The MLE of \(\Sigma\) under H₀ is now centered at \(\boldsymbol{\mu}_0\), not at \(\bar{X}\):</p>
+    \[
+      \hat{\Sigma}_0 = \frac{1}{n}\sum_{j=1}^n (X_j - \boldsymbol{\mu}_0)(X_j - \boldsymbol{\mu}_0)'
+    \]
+  </div>
+
+  <div class="box proof">
+    <div class="bh">Simplifying the Exponent Under H₀</div>
+    <p>Apply the <em>exact same trace trick</em>, but now using \(\hat{\Sigma}_0\):</p>
+    \[
+      \sum_j (X_j-\boldsymbol{\mu}_0)'\hat{\Sigma}_0^{-1}(X_j-\boldsymbol{\mu}_0)
+      = \text{tr}\!\left[\hat{\Sigma}_0^{-1} \cdot n\hat{\Sigma}_0\right]
+      = \text{tr}(nI_p) = np
+    \]
+    <p>The same simplification occurs — the quadratic sum still equals \(np\)! The exponent under H₀ is also \(-np/2\).</p>
+  </div>
+
+  <div class="rbar">
+    <div class="rl">Restricted Maximum Likelihood (Eq. 3)</div>
+    \[
+      \max_{\Sigma}\, L(\boldsymbol{\mu}_0, \Sigma) = L(\boldsymbol{\mu}_0, \hat{\Sigma}_0)
+      = \frac{1}{(2\pi)^{np/2}|\hat{\Sigma}_0|^{n/2}} \exp\!\left(-\frac{np}{2}\right)
+    \]
+    <p>This is the <strong>numerator</strong> of the likelihood ratio Λ.</p>
+  </div>
+</section>
+
+<!-- ─── Computing Lambda ─── -->
+<section id="lrt-stat">
+  <h2 class="sh">9. Computing the LRT Statistic Λ</h2>
+
+  <p>Now divide the restricted max likelihood (numerator) by the unrestricted (denominator):</p>
+
+  <div class="drv">
+    <div class="drv-title">Derivation of Λ for Testing H₀: μ = μ₀</div>
+    <div class="step">
+      <div class="sm">\(\Lambda = \dfrac{L(\boldsymbol{\mu}_0, \hat{\Sigma}_0)}{L(\hat{\boldsymbol{\mu}}, \hat{\Sigma})}\)</div>
+      <div class="sr"><strong>Definition</strong>Restricted max likelihood over unrestricted max likelihood.</div>
+    </div>
+    <div class="step">
+      <div class="sm">\(= \dfrac{\dfrac{1}{(2\pi)^{np/2}|\hat{\Sigma}_0|^{n/2}} e^{-np/2}}{\dfrac{1}{(2\pi)^{np/2}|\hat{\Sigma}|^{n/2}} e^{-np/2}}\)</div>
+      <div class="sr"><strong>Substitute Eq. 2 &amp; 3</strong>Plug in both maximum likelihoods. All \((2\pi)\) factors are identical numerator and denominator.</div>
+    </div>
+    <div class="step">
+      <div class="sm">Cancel \((2\pi)^{np/2}\) and \(e^{-np/2}\):</div>
+      <div class="sr"><strong>Simplify</strong>The constants cancel completely — only the determinants remain!</div>
+    </div>
+    <div class="step">
+      <div class="sm">\(\Lambda = \dfrac{|\hat{\Sigma}|^{n/2}}{|\hat{\Sigma}_0|^{n/2}} = \left(\dfrac{|\hat{\Sigma}|}{|\hat{\Sigma}_0|}\right)^{n/2}\)</div>
+      <div class="sr"><strong>Result</strong>The LRT statistic is purely a ratio of determinants of two covariance matrices — the MLE covariance and the restricted MLE covariance.</div>
+    </div>
+  </div>
+
+  <div class="box key">
+    <div class="bh">LRT Statistic for Testing μ = μ₀</div>
+    \[
+      \boxed{\Lambda = \left(\frac{|\hat{\Sigma}|}{|\hat{\Sigma}_0|}\right)^{n/2}}
+    \]
+    <p>where \(\hat{\Sigma} = \frac{1}{n}\sum(X_j-\bar{X})(X_j-\bar{X})'\) and \(\hat{\Sigma}_0 = \frac{1}{n}\sum(X_j-\boldsymbol{\mu}_0)(X_j-\boldsymbol{\mu}_0)'\).</p>
+    <p style="margin-top:8px;">Since \(\boldsymbol{\mu}_0\) may differ from \(\bar{X}\), we have \(|\hat{\Sigma}| \leq |\hat{\Sigma}_0|\), confirming \(\Lambda \leq 1\).</p>
+  </div>
+</section>
+
+<hr class="sep">
+
+<!-- ═══════════════════════════════════
+     PART III — WILKS' LAMBDA
+     ═══════════════════════════════════ -->
+
+<section id="wilks">
+  <div class="part-tag">Part III · Wilks' Lambda</div>
+  <h2 class="sh">10. Wilks' Lambda — Definition and Decision Rule</h2>
+
+  <p>
+    The quantity \(\Lambda^{2/n}\) is a cleaner version of the LRT statistic, stripping the
+    sample-size exponent. This is the standard form used in practice.
+  </p>
+
+  <div class="box key">
+    <div class="bh">Definition — Wilks' Lambda (Λ*)</div>
+    \[
+      \Lambda^* \;=\; \Lambda^{2/n} \;=\; \frac{|\hat{\Sigma}|}{|\hat{\Sigma}_0|}
+    \]
+    <p>
+      Wilks' Lambda is the ratio of the determinant of the <strong>unrestricted MLE covariance</strong>
+      (estimated at \(\bar{X}\)) to the determinant of the <strong>restricted MLE covariance</strong>
+      (estimated at \(\boldsymbol{\mu}_0\)).
+    </p>
+  </div>
+
+  <div class="box analogy">
+    <div class="bh">Intuition for Wilks' Lambda</div>
+    <p>
+      Determinants of covariance matrices measure <em>generalized variance</em> — the total spread of the distribution.
+    </p>
+    <ul>
+      <li>When \(\boldsymbol{\mu}_0 = \bar{X}\) exactly: \(\hat{\Sigma}_0 = \hat{\Sigma}\), so \(\Lambda^* = 1\) — no evidence against H₀.</li>
+      <li>When \(\boldsymbol{\mu}_0\) is far from \(\bar{X}\): \(\hat{\Sigma}_0 \gg \hat{\Sigma}\) in determinant, so \(\Lambda^* \ll 1\) — strong evidence against H₀.</li>
+    </ul>
+  </div>
+
+  <div class="box thm">
+    <div class="bh">Decision Rule</div>
+    <ul>
+      <li>Compute \(\Lambda^* = |\hat{\Sigma}|/|\hat{\Sigma}_0|\)</li>
+      <li>Compare to a critical value \(c\) (from Wilks' Lambda tables or chi-square approximation)</li>
+      <li><strong>Reject H₀</strong> if \(\Lambda^*\) is too small (below critical value)</li>
+    </ul>
+    <p style="margin-top:8px;"><em>"If the observed value of the likelihood ratio is too small, H₀: μ = μ₀ is rejected."</em></p>
+  </div>
+
+  <div class="box rem">
+    <div class="bh">Large-Sample Approximation</div>
+    <p>
+      For large \(n\), Wilks proved that:
+      \[-2\log\Lambda \approx \chi^2_\nu\]
+      where \(\nu\) = number of independent restrictions imposed by H₀.
+      This chi-square approximation is the most common way to get p-values from LRT in practice.
+    </p>
+  </div>
+</section>
+
+<hr class="sep">
+
+<!-- ═══════════════════════════════════
+     PART IV — CONFIDENCE REGIONS
+     ═══════════════════════════════════ -->
+
+<section id="cr-univariate">
+  <div class="part-tag">Part IV · Confidence Regions</div>
+  <h2 class="sh">11. Univariate Confidence Intervals — Review</h2>
+
+  <p class="lead">
+    Before extending to multivariate confidence regions, recall how confidence intervals work in the univariate case.
+    The same logic — with one key change — extends to higher dimensions.
+  </p>
+
+  <div class="box def">
+    <div class="bh">Definition</div>
+    <p>
+      "A confidence interval gives us a <strong>range of plausible values</strong> for an unknown population parameter."
+    </p>
+    <p style="margin-top:7px;">
+      Instead of reporting only a point estimate \(\hat{\mu} = \bar{X}\), we report an interval
+      \([\bar{X} - e, \; \bar{X} + e]\) within which the true \(\mu\) is likely to lie.
+    </p>
+  </div>
+
+  <div class="box eg">
+    <div class="bh">Concrete Example</div>
+    <p>Suppose we want to estimate the average height \(\mu\) of students in a college.</p>
+    <ul>
+      <li>Take a random sample of \(n = 10\) students</li>
+      <li>Obtain \(\bar{X} = 170\) cm, \(S = 6\) cm (\(\sigma\) unknown)</li>
+      <li>Can we conclude the population mean is exactly 170 cm? → <strong>No.</strong></li>
+      <li>The sample mean changes from sample to sample (sampling variability)</li>
+      <li>Better: Report \(\mu \in [46, 54]\) (conceptual range) — a <em>range of plausible values</em></li>
+    </ul>
+  </div>
+
+  <h3 class="ss">Derivation of the Univariate 100(1−α)% CI</h3>
+
+  <div class="drv">
+    <div class="drv-title">Building the Confidence Interval</div>
+    <div class="step">
+      <div class="sm">\(t = \dfrac{\bar{X} - \mu}{S/\sqrt{n}} \sim t_{n-1}\)</div>
+      <div class="sr"><strong>Pivot statistic</strong>When \(\sigma\) is unknown, we use the t-distribution. This pivotal quantity has a known distribution regardless of the unknown \(\mu\) and \(\sigma\).</div>
+    </div>
+    <div class="step">
+      <div class="sm">\(P\!\left(-t_{\alpha/2,\,n-1} \leq \dfrac{\bar{X}-\mu}{S/\sqrt{n}} \leq t_{\alpha/2,\,n-1}\right) = 1-\alpha\)</div>
+      <div class="sr"><strong>Probability statement</strong>The middle \((1-\alpha)\) of the t-distribution falls between \(\pm t_{\alpha/2}\). The small areas outside \((\alpha)\) are the values not covered.</div>
+    </div>
+    <div class="step">
+      <div class="sm">Rearrange for \(\mu\):</div>
+      <div class="sr"><strong>Invert the inequality</strong>Multiply through and rearrange to isolate \(\mu\) in the centre.</div>
+    </div>
+    <div class="step">
+      <div class="sm">\(\bar{X} - t_{\alpha/2,n-1}\dfrac{S}{\sqrt{n}} \leq \mu \leq \bar{X} + t_{\alpha/2,n-1}\dfrac{S}{\sqrt{n}}\)</div>
+      <div class="sr"><strong>Confidence Interval</strong>This is the general form. Compactly: \(\bar{X} \pm t_{\alpha/2,n-1} \cdot S/\sqrt{n}\).</div>
+    </div>
+  </div>
+
+  <div class="rbar">
+    <div class="rl">100(1−α)% Confidence Interval for μ</div>
+    \[
+      \bar{X} \pm t_{\alpha/2,\,n-1} \cdot \frac{S}{\sqrt{n}}
+    \]
+    <p>For 95% CI: \(\alpha = 0.05\), \(1-\alpha = 0.95\). About 95 out of 100 such intervals will contain the true μ.</p>
+  </div>
+
+  <div class="box rem">
+    <div class="bh">Correct Interpretation of a 95% CI</div>
+    <p>
+      <strong>NOT:</strong> "There is a 95% probability that μ lies in this specific interval."
+      (μ is fixed — either it's in the interval or it isn't.)
+      <br><br>
+      <strong>CORRECT:</strong> "If we repeatedly take many random samples and construct a 95% CI
+      using the same method, approximately 95 out of 100 of those intervals will contain the true population mean μ."
+    </p>
+  </div>
+</section>
+
+<!-- ─── From CI to CR ─── -->
+<section id="cr-motivation">
+  <h2 class="sh">12. From Confidence Intervals to Confidence Regions</h2>
+
+  <p>
+    So far we handled a single variable. Now what if \(\boldsymbol{\mu}\) is a <em>vector</em>?
+  </p>
+
+  <div class="box thm">
+    <div class="bh">The Key Extension</div>
+    <ul>
+      <li><strong>1-dimensional parameter</strong> \(\mu \in \mathbb{R}\) → possible values lie on a <em>number line</em> → <strong>Confidence Interval</strong> (a segment)</li>
+      <li><strong>p-dimensional parameter</strong> \(\boldsymbol{\mu} \in \mathbb{R}^p\) → possible values lie in a <em>p-dimensional space</em> → <strong>Confidence Region</strong> (an ellipsoid)</li>
+    </ul>
+  </div>
+
+  <p>
+    When \(p = 2\): \(X_i = \begin{pmatrix}X_{i1}\\X_{i2}\end{pmatrix}\), \(\boldsymbol{\mu} = \begin{pmatrix}\mu_1\\\mu_2\end{pmatrix}\).
+    The variables may be <strong>correlated</strong>. We cannot simply build separate intervals for \(\mu_1\) and \(\mu_2\) —
+    that ignores the correlation structure. We need one <em>joint region</em> that covers all variables simultaneously.
+  </p>
+
+  <h3 class="ss">The Univariate to Multivariate Parallel</h3>
+
+  <table class="tbl">
+    <thead><tr><th>Aspect</th><th>Univariate</th><th>Multivariate</th></tr></thead>
+    <tbody>
+      <tr><td>Pivot statistic</td><td>\(t = \dfrac{\bar{X}-\mu}{S/\sqrt{n}}\)</td><td>\(T^2 = n(\bar{X}-\boldsymbol{\mu})'S^{-1}(\bar{X}-\boldsymbol{\mu})\)</td></tr>
+      <tr><td>Squared form</td><td>\(t^2 = \dfrac{n(\bar{X}-\mu)^2}{S^2}\)</td><td>\(T^2\) (already squared, generalized)</td></tr>
+      <tr><td>Measuring</td><td>Distance between two numbers</td><td>Mahalanobis distance between two vectors</td></tr>
+      <tr><td>Region shape</td><td>Interval on number line</td><td>Ellipsoid in \(\mathbb{R}^p\)</td></tr>
+      <tr><td>Acceptable range</td><td>\(t\)-range → CI</td><td>Hotelling's \(T^2\)-range → Confidence Region</td></tr>
+    </tbody>
+  </table>
+
+  <div class="box analogy">
+    <div class="bh">Same Idea, Higher Dimension</div>
+    <p>
+      In the univariate case: all values of \(\mu\) that fall within our acceptable \(t\)-range form the confidence interval.
+    </p>
+    <p>
+      In multivariate analysis: all mean vectors \(\boldsymbol{\mu}\) that fall within the acceptable Hotelling's T² range form the <strong>confidence region</strong> (an ellipsoid in \(\mathbb{R}^p\)).
+    </p>
+    <p style="margin-top:8px;">Hotelling's T² generalizes \(t^2\) by replacing \(s^2\) (scalar variance) with \(S^{-1}\) (inverse sample covariance matrix), and squaring \((\bar{X}-\mu)\) becomes the quadratic form \((\bar{X}-\boldsymbol{\mu})'S^{-1}(\bar{X}-\boldsymbol{\mu})\).</p>
+  </div>
+</section>
+
+<!-- ─── Hotelling's T² CR ─── -->
+<section id="cr-hotelling">
+  <h2 class="sh">13. Hotelling's T² and the Confidence Region</h2>
+
+  <div class="box def">
+    <div class="bh">Hotelling's T² Statistic</div>
+    \[
+      T^2 = n(\bar{X} - \boldsymbol{\mu})'S^{-1}(\bar{X} - \boldsymbol{\mu})
+    \]
+    <p>This measures the <strong>Mahalanobis distance</strong> between the sample mean \(\bar{X}\) and the proposed population mean \(\boldsymbol{\mu}\), scaled by the sample covariance \(S\).</p>
+  </div>
+
+  <h3 class="ss">Distributional Result</h3>
+
+  <div class="drv">
+    <div class="drv-title">From T² to F-distribution</div>
+    <div class="step">
+      <div class="sm">\(\dfrac{n-p}{p(n-1)} T^2 \sim F_{p,\,n-p}\)</div>
+      <div class="sr"><strong>Key Result</strong>For a one-sample multivariate normal population, Hotelling's T² (scaled) follows an F-distribution.</div>
+    </div>
+    <div class="step">
+      <div class="sm">\(T^2 \sim \dfrac{(n-1)p}{n-p} F_{p,\,n-p}\)</div>
+      <div class="sr"><strong>Rearrange</strong>Multiply both sides by \(p(n-1)/(n-p)\) to express T² in terms of F.</div>
+    </div>
+    <div class="step">
+      <div class="sm">We do not reject \(\boldsymbol{\mu}\) when:<br>\(T^2 \leq \dfrac{p(n-1)}{n-p} F_{p,\,n-p}(\alpha)\)</div>
+      <div class="sr"><strong>Acceptance Region</strong>Any proposed \(\boldsymbol{\mu}\) for which T² doesn't exceed the critical F-value is consistent with the data — it goes into the confidence region.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── CR Formula ─── -->
+<section id="cr-formula">
+  <h2 class="sh">14. The Confidence Region Formula</h2>
+
+  <div class="box key">
+    <div class="bh">100(1−α)% Confidence Region for μ</div>
+    <p>The set of all \(\boldsymbol{\mu}\) for which the null hypothesis is not rejected:</p>
+    \[
+      \boxed{n(\bar{X} - \boldsymbol{\mu})'S^{-1}(\bar{X} - \boldsymbol{\mu}) \leq \frac{p(n-1)}{n-p} F_{\alpha,\,p,\,n-p}}
+    \]
+    <p style="margin-top:10px;">
+      This is an <strong>ellipsoid</strong> centred at \(\bar{X}\), with shape determined by \(S^{-1}\)
+      and size controlled by the F critical value.
+    </p>
+  </div>
+
+  <div class="igrid">
+    <div class="icard">
+      <div class="il">What it contains</div>
+      <div class="ic">All plausible values of \(\boldsymbol{\mu}\) — every mean vector consistent with the observed data at confidence level \((1-\alpha)\)</div>
+    </div>
+    <div class="icard">
+      <div class="il">Shape</div>
+      <div class="ic">An ellipsoid in \(\mathbb{R}^p\). The axes and orientation are determined by the eigenvectors and eigenvalues of \(S\).</div>
+    </div>
+    <div class="icard">
+      <div class="il">Centre</div>
+      <div class="ic">The sample mean vector \(\bar{X}\) — the MLE of \(\boldsymbol{\mu}\)</div>
+    </div>
+    <div class="icard">
+      <div class="il">For p = 1 (check)</div>
+      <div class="ic">Reduces to the univariate interval: \(n(\bar{X}-\mu)^2/s^2 \leq t^2_{\alpha/2,n-1}\), which matches the standard formula.</div>
+    </div>
+  </div>
+
+  <div class="box rem">
+    <div class="bh">Why not just use p separate CIs?</div>
+    <p>
+      Building separate \((1-\alpha)\)% CIs for each of \(\mu_1, \ldots, \mu_p\) does <em>not</em> give a joint
+      \((1-\alpha)\)% guarantee for \(\boldsymbol{\mu}\) as a whole. If variables are correlated,
+      separate CIs are inefficient and their joint coverage probability is not \(1-\alpha\).
+      The ellipsoidal confidence region accounts for the correlation structure and gives the correct simultaneous coverage.
+    </p>
+  </div>
+</section>
+
+<hr class="sep">
+
+<!-- ═══════════════════════════════════
+     PART V — WORKED EXAMPLE
+     ═══════════════════════════════════ -->
+
+<section id="ex-problem">
+  <div class="part-tag">Part V · Worked Example</div>
+  <h2 class="sh">15. Two-Sample Confidence Region — Problem</h2>
+
+  <div class="ex-header">Question — Accident vs Non-Accident Workers</div>
+  <div class="ex-body">
+    <p>
+      Age and risky behaviour are the two important factors that make a difference between
+      the <strong>Accident Group (AG)</strong> and <strong>Non-Accident Group (NAG)</strong> of workers.
+      Random samples were collected:
+    </p>
+    <ul style="margin:10px 0 14px;">
+      <li>\(n_A = 20\) individuals from AG</li>
+      <li>\(n_B = 50\) individuals from NAG</li>
+    </ul>
+
+    <p><strong>Sample statistics:</strong></p>
+
+    <div class="igrid" style="margin:10px 0;">
+      <div class="icard">
+        <div class="il">Sample 1 (Accident Group)</div>
+        <div class="ic">
+          \(\bar{X}_A = \begin{pmatrix}50\\6\end{pmatrix}\)
+          <br><br>
+          \(S_A = \begin{pmatrix}16 & -5\\-5 & 4\end{pmatrix}\)
+        </div>
+      </div>
+      <div class="icard">
+        <div class="il">Sample 2 (Non-Accident Group)</div>
+        <div class="ic">
+          \(\bar{X}_B = \begin{pmatrix}40\\8\end{pmatrix}\)
+          <br><br>
+          \(S_B = \begin{pmatrix}25 & -6\\-6 & 9\end{pmatrix}\)
+        </div>
+      </div>
+    </div>
+
+    <p>
+      <strong>Goal:</strong> Construct a <strong>95% Confidence Region</strong> for the difference
+      between the two population mean vectors \(\boldsymbol{\mu}_A - \boldsymbol{\mu}_B\).
+    </p>
+    <p>
+      Let \(\boldsymbol{\delta} = \boldsymbol{\mu}_A - \boldsymbol{\mu}_B = \begin{pmatrix}\delta_1\\\delta_2\end{pmatrix}\)
+      where \(\delta_1 = \mu_{A1}-\mu_{B1}\) (age) and \(\delta_2 = \mu_{A2}-\mu_{B2}\) (risky behaviour score).
+    </p>
+  </div>
+</section>
+
+<section id="ex-solution">
+  <h2 class="sh">16. Full Solution — Step by Step</h2>
+
+  <div class="box def">
+    <div class="bh">Two-Sample CR Formula</div>
+    <p>For two independent samples from \(N_p(\boldsymbol{\mu}_A, \Sigma)\) and \(N_p(\boldsymbol{\mu}_B, \Sigma)\) with a common covariance \(\Sigma\):</p>
+    \[
+      T^2 = \frac{n_A n_B}{n_A + n_B}\,(\bar{X}_A - \bar{X}_B)'\,S_p^{-1}\,(\bar{X}_A - \bar{X}_B)
+    \]
+    <p>The 100(1−α)% CR for \(\boldsymbol{\delta} = \boldsymbol{\mu}_A - \boldsymbol{\mu}_B\) is:</p>
+    \[
+      T^2 \leq \frac{(n_1+n_2-2)p}{n_1+n_2-p-1} F_{p,\;n_1+n_2-p-1}(\alpha)
+    \]
+    <p>where \(S_p\) is the <strong>pooled sample covariance matrix</strong>.</p>
+  </div>
+
+  <div class="ex-step">
+    <div class="es-label">Step 1 — Identify Parameters</div>
+    <p>\(n_A = 20,\; n_B = 50,\; p = 2,\; \alpha = 0.05\) (for 95% CR)</p>
+    <p>Total \(n = n_A + n_B = 70\). Degrees of freedom for F: \(p = 2\), \(n_1+n_2-p-1 = 70-2-1 = 67\).</p>
+  </div>
+
+  <div class="ex-step">
+    <div class="es-label">Step 2 — Pooled Covariance Matrix</div>
+    <p>The pooled covariance matrix is computed as:</p>
+    \[
+      S_p = \frac{(n_A-1)S_A + (n_B-1)S_B}{n_A+n_B-2}
+    \]
+    <p>From the given data, the pooled covariance is:</p>
+    \[
+      S_p = \begin{pmatrix}22.4853 & -5.7206 \\ -5.7206 & 7.6029\end{pmatrix}
+    \]
+  </div>
+
+  <div class="ex-step">
+    <div class="es-label">Step 3 — Observed Difference in Means</div>
+    \[
+      \bar{X}_A - \bar{X}_B = \begin{pmatrix}50-40 \\ 6-8\end{pmatrix} = \begin{pmatrix}10 \\ -2\end{pmatrix}
+    \]
+  </div>
+
+  <div class="ex-step">
+    <div class="es-label">Step 4 — Compute S_p⁻¹</div>
+    <p>Inverting the pooled covariance matrix yields:</p>
+    \[
+      S_p^{-1} = \begin{pmatrix}0.0550 & 0.0414 \\ 0.0414 & 0.1627\end{pmatrix}
+    \]
+    <p>(Verify: \(S_p \cdot S_p^{-1} = I\). Standard 2×2 matrix inversion: swap diagonal, negate off-diagonal, divide by determinant.)</p>
+  </div>
+
+  <div class="ex-step">
+    <div class="es-label">Step 5 — Compute Observed T²</div>
+    <p>First compute the quadratic form \(d' S_p^{-1} d\) where \(d = (10,\,-2)'\):</p>
+    \[
+      S_p^{-1}\,d
+      = \begin{pmatrix}0.0550 & 0.0414 \\ 0.0414 & 0.1627\end{pmatrix}
+        \begin{pmatrix}10\\-2\end{pmatrix}
+      = \begin{pmatrix}0.0550(10)+0.0414(-2)\\0.0414(10)+0.1627(-2)\end{pmatrix}
+      = \begin{pmatrix}0.4672\\0.0886\end{pmatrix}
+    \]
+    \[
+      d'\,S_p^{-1}\,d = 10(0.4672) + (-2)(0.0886) = 4.672 - 0.177 = 4.495
+    \]
+    \[
+      T^2_\text{obs} = \frac{n_A\,n_B}{n_A+n_B}\times d'\,S_p^{-1}\,d
+      = \frac{20\times 50}{70}\times 4.495
+      = \frac{100}{7}\times 4.495
+      \approx \boxed{64.22}
+    \]
+    <div class="box warn" style="margin:12px 0 0;">
+      <div class="bh">Common Error to Avoid</div>
+      <p>The value \(3.134\) appearing in the notes is the <strong>F-distribution critical value</strong> \(F_{2,\,67}(0.95)\) — it is <em>not</em> T²_obs. Always distinguish between the observed test statistic and the critical value from the table.</p>
+    </div>
+  </div>
+
+  <div class="ex-step">
+    <div class="es-label">Step 6 — Critical Value</div>
+    <p>For a 95% CR (\(\alpha = 0.05\), \(1-\alpha = 0.95\)):</p>
+    \[
+      T^2_\text{critical}
+      = \frac{(n_1+n_2-2)\,p}{n_1+n_2-p-1}\,F_{p,\,n_1+n_2-p-1}(0.95)
+      = \frac{2\times 68}{67}\times \underbrace{3.134}_{F_{2,\,67}(0.95)}
+      \approx 6.361
+    \]
+  </div>
+
+  <div class="ex-step">
+    <div class="es-label">Step 7 — Compare and Conclude</div>
+    <div class="decision" style="margin:10px 0 0;">
+      <div class="icard" style="background:#FFF0F0;border:1px solid #DC2626;">
+        <div class="il" style="color:#7F1D1D;">Observed T²</div>
+        <div class="ic" style="font-size:1.3rem;font-weight:700;color:#DC2626;">\(T^2_\text{obs} = 64.22\)</div>
+      </div>
+      <div class="icard" style="background:#F0FAF6;border:1px solid #16A34A;">
+        <div class="il" style="color:#0B4F26;">Critical T²</div>
+        <div class="ic" style="font-size:1.3rem;font-weight:700;color:#16A34A;">\(T^2_\text{crit} = 6.361\)</div>
+      </div>
+    </div>
+    <p style="margin-top:12px;">
+      Since \(T^2_\text{obs} = 64.22 \;\boldsymbol{>}\; T^2_\text{crit} = 6.361\),
+      we <strong>reject H₀</strong>. The two population mean vectors are significantly different at the 5% level.
+      The Accident Group and Non-Accident Group differ significantly in their age and risky behaviour profiles.
+    </p>
+  </div>
+</section>
+
+<section id="ex-cr">
+  <h2 class="sh">17. Setting Up the Confidence Region</h2>
+
+  <p>
+    The 95% confidence region for \(\boldsymbol{\delta} = \boldsymbol{\mu}_A - \boldsymbol{\mu}_B = \begin{pmatrix}\delta_1\\\delta_2\end{pmatrix}\)
+    is the set of all \(\boldsymbol{\delta}\) satisfying:
+  </p>
+
+  \[
+    \frac{n_A n_B}{n_A + n_B}\left[(\bar{X}_A - \bar{X}_B) - \boldsymbol{\delta}\right]'
+    S_p^{-1}\left[(\bar{X}_A - \bar{X}_B) - \boldsymbol{\delta}\right] \leq c^2
+  \]
+
+  <p>
+    where \(c^2 = T^2_\text{critical} = 6.361\). Substituting the observed difference
+    \(\bar{X}_A - \bar{X}_B = (10, -2)'\) and \(S_p^{-1}\):
+  </p>
+
+  <div class="rbar">
+    <div class="rl">95% Confidence Region — Explicit Form</div>
+    <p style="margin-bottom:10px;">The CR is all \(\boldsymbol{\delta} = (\delta_1,\delta_2)'\) satisfying:</p>
+    \[
+      \underbrace{\frac{100}{7}}_{\tfrac{n_A n_B}{n_A+n_B}}
+      \begin{pmatrix}10-\delta_1 \\ -2-\delta_2\end{pmatrix}'
+      \begin{pmatrix}0.0550 & 0.0414 \\ 0.0414 & 0.1627\end{pmatrix}
+      \begin{pmatrix}10-\delta_1 \\ -2-\delta_2\end{pmatrix}
+      \leq \underbrace{6.361}_{T^2_\text{critical}}
+    \]
+    <p style="margin-top:10px;">This defines an <strong>ellipse</strong> in the \((\delta_1, \delta_2)\) plane, centred at the observed difference \((10, -2)\).</p>
+  </div>
+
+  <div class="box rem">
+    <div class="bh">Why does the CR NOT contain δ = 0?</div>
+    <p>
+      Check whether \(\boldsymbol{\delta} = \mathbf{0}\) (meaning \(\boldsymbol{\mu}_A = \boldsymbol{\mu}_B\)) lies inside the region:
+    </p>
+    \[
+      \frac{100}{7}\begin{pmatrix}10\\-2\end{pmatrix}'
+      \begin{pmatrix}0.0550 & 0.0414 \\ 0.0414 & 0.1627\end{pmatrix}
+      \begin{pmatrix}10\\-2\end{pmatrix}
+      = \frac{100}{7}\times 4.495 = T^2_\text{obs} = 64.22
+    \]
+    <p style="margin-top:8px;">
+      Since \(64.22 \gg 6.361\), the point \(\boldsymbol{\delta} = \mathbf{0}\) is <strong>far outside</strong>
+      the confidence region — confirming that the two groups are significantly different.
+    </p>
+  </div>
+
+  <div class="box analogy">
+    <div class="bh">Geometric Interpretation</div>
+    <p>
+      The CR is an ellipse centred at \((10, -2)\) — the observed difference in sample means.
+      Its "radius" is governed by \(T^2_\text{crit} = 6.361\).
+    </p>
+    <p style="margin-top:8px;">
+      Any \(\boldsymbol{\delta}\) <em>inside</em> the ellipse is plausible for \(\boldsymbol{\mu}_A - \boldsymbol{\mu}_B\).
+      The origin \(\boldsymbol{\delta} = (0,0)'\) is entirely outside — the AG and NAG groups
+      are statistically significantly different in both age and risky behaviour.
+    </p>
+  </div>
+
+  <div class="final-ans">
+    <div class="fa-label">Final Answer — 95% CR for μ_A − μ_B</div>
+    <p>The 95% CR is the set of all \(\boldsymbol{\delta} = (\delta_1, \delta_2)'\) such that:</p>
+    \[
+      \frac{100}{7}\,\begin{pmatrix}10-\delta_1\\-2-\delta_2\end{pmatrix}'\!
+      \begin{pmatrix}0.0550 & 0.0414 \\ 0.0414 & 0.1627\end{pmatrix}
+      \begin{pmatrix}10-\delta_1\\-2-\delta_2\end{pmatrix} \leq 6.361
+    \]
+    <p style="color:#A8C8F0;font-size:.83rem;margin-top:11px;">
+      <strong>Conclusion:</strong> \(T^2_\text{obs} = 64.22 > T^2_\text{crit} = 6.361\) → <strong>Reject H₀.</strong>
+      The Accident and Non-Accident groups have significantly different mean vectors for age and risky behaviour at the 5% significance level.
+      The origin \(\boldsymbol{\delta}=(0,0)'\) lies outside the ellipse, confirming the groups differ.
+    </p>
+  </div>
+</section>
+
+<hr class="sep">
+
+<!-- ═══════ SUMMARY TABLE ═══════ -->
+<section id="summary-table">
+  <div class="part-tag">Appendix</div>
+  <h2 class="sh">A. Complete Summary Table</h2>
+
+  <table class="tbl">
+    <thead><tr><th>Topic</th><th>Key Formula / Statistic</th><th>Distribution / Range</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>LRT Statistic</td>
+        <td>\(\Lambda = \dfrac{\sup_{\theta\in\Theta_0}L(\theta)}{\sup_{\theta\in\Theta}L(\theta)}\)</td>
+        <td>\(0 \leq \Lambda \leq 1\)</td>
+      </tr>
+      <tr>
+        <td>Interpretation</td>
+        <td>\(\Lambda \approx 1\): H₀ plausible &nbsp;|&nbsp; \(\Lambda \approx 0\): reject H₀</td>
+        <td>Reject when \(\Lambda < c\)</td>
+      </tr>
+      <tr>
+        <td>LRT for μ = μ₀ (MVN)</td>
+        <td>\(\Lambda = \left(\dfrac{|\hat{\Sigma}|}{|\hat{\Sigma}_0|}\right)^{n/2}\)</td>
+        <td>\(\Lambda \in [0,1]\)</td>
+      </tr>
+      <tr>
+        <td>Wilks' Lambda</td>
+        <td>\(\Lambda^* = \Lambda^{2/n} = \dfrac{|\hat\Sigma|}{|\hat\Sigma_0|}\)</td>
+        <td>Tables or \(-2\log\Lambda \sim \chi^2_\nu\)</td>
+      </tr>
+      <tr>
+        <td>Unrestricted MLE</td>
+        <td>\(L(\hat\mu,\hat\Sigma) = \dfrac{e^{-np/2}}{(2\pi)^{np/2}|\hat\Sigma|^{n/2}}\)</td>
+        <td>Denominator of Λ</td>
+      </tr>
+      <tr>
+        <td>Restricted MLE (H₀: μ=μ₀)</td>
+        <td>\(L(\mu_0,\hat\Sigma_0) = \dfrac{e^{-np/2}}{(2\pi)^{np/2}|\hat\Sigma_0|^{n/2}}\)</td>
+        <td>Numerator of Λ</td>
+      </tr>
+      <tr>
+        <td>Univariate CI</td>
+        <td>\(\bar{X} \pm t_{\alpha/2,n-1} \cdot S/\sqrt{n}\)</td>
+        <td>Interval on real line</td>
+      </tr>
+      <tr>
+        <td>Hotelling's T²</td>
+        <td>\(T^2 = n(\bar{X}-\boldsymbol\mu)'S^{-1}(\bar{X}-\boldsymbol\mu)\)</td>
+        <td>\(\dfrac{(n-1)p}{n-p}F_{p,n-p}\)</td>
+      </tr>
+      <tr>
+        <td>1-Sample CR</td>
+        <td>\(n(\bar{X}-\boldsymbol\mu)'S^{-1}(\bar{X}-\boldsymbol\mu) \leq \dfrac{p(n-1)}{n-p}F_{\alpha,p,n-p}\)</td>
+        <td>Ellipsoid in \(\mathbb{R}^p\)</td>
+      </tr>
+      <tr>
+        <td>2-Sample T²</td>
+        <td>\(T^2 = \dfrac{n_An_B}{n_A+n_B}(\bar{X}_A-\bar{X}_B)'S_p^{-1}(\bar{X}_A-\bar{X}_B)\)</td>
+        <td>\(\dfrac{(n_1+n_2-2)p}{n_1+n_2-p-1}F_{p,\,n_1+n_2-p-1}\)</td>
+      </tr>
+      <tr>
+        <td>2-Sample 95% Critical Value</td>
+        <td>\(T^2_c = \dfrac{(n_1+n_2-2)p}{n_1+n_2-p-1}F_{p,\,n_1+n_2-p-1}(0.95)\)</td>
+        <td>6.361 for the worked example</td>
+      </tr>
+      <tr>
+        <td>Worked Example: T²_obs</td>
+        <td>\(\dfrac{100}{7}\times(10,\,-2)\,S_p^{-1}\,(10,\,-2)' = \dfrac{100}{7}\times 4.495\)</td>
+        <td>\(\mathbf{64.22} > 6.361\) → Reject H₀</td>
+      </tr>
+      <tr>
+        <td>F critical value (not T²)</td>
+        <td>\(F_{2,\,67}(0.95) = 3.134\) — used to build \(T^2_\text{crit}\)</td>
+        <td>Often confused with T²_obs</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ═══════ NOTATION ═══════ -->
+<section id="notation">
+  <h2 class="sh">B. Notation Guide</h2>
+
+  <div class="nrow"><div class="nsym">\(\Theta, \Theta_0\)</div><div class="ndesc">Full parameter space and restricted parameter space under H₀; \(\Theta_0 \subseteq \Theta\)</div></div>
+  <div class="nrow"><div class="nsym">\(L(\theta)\)</div><div class="ndesc">Likelihood function — probability of observed data as a function of parameter \(\theta\)</div></div>
+  <div class="nrow"><div class="nsym">\(\sup_{\theta\in\Theta}L(\theta)\)</div><div class="ndesc">Maximum (supremum) of the likelihood over the given parameter space</div></div>
+  <div class="nrow"><div class="nsym">\(\Lambda\)</div><div class="ndesc">Likelihood ratio statistic; always in [0,1]</div></div>
+  <div class="nrow"><div class="nsym">\(\Lambda^*\)</div><div class="ndesc">Wilks' Lambda = \(\Lambda^{2/n}\) = \(|\hat\Sigma|/|\hat\Sigma_0|\)</div></div>
+  <div class="nrow"><div class="nsym">\(\hat\Sigma\)</div><div class="ndesc">Unrestricted MLE of covariance: \(\frac{1}{n}\sum(X_j-\bar{X})(X_j-\bar{X})'\)</div></div>
+  <div class="nrow"><div class="nsym">\(\hat\Sigma_0\)</div><div class="ndesc">Restricted MLE of covariance under H₀: \(\frac{1}{n}\sum(X_j-\boldsymbol\mu_0)(X_j-\boldsymbol\mu_0)'\)</div></div>
+  <div class="nrow"><div class="nsym">\(-2\log\Lambda\)</div><div class="ndesc">Asymptotically \(\chi^2_\nu\) where \(\nu\) = number of restrictions in H₀</div></div>
+  <div class="nrow"><div class="nsym">\(T^2\)</div><div class="ndesc">Hotelling's T² statistic — multivariate generalization of \(t^2\)</div></div>
+  <div class="nrow"><div class="nsym">\(S_p\)</div><div class="ndesc">Pooled sample covariance matrix for two-sample problems</div></div>
+  <div class="nrow"><div class="nsym">\(F_{p,\,n-p}(\alpha)\)</div><div class="ndesc">Upper \(\alpha\) critical point of the F-distribution with \(p\) and \(n-p\) degrees of freedom</div></div>
+  <div class="nrow"><div class="nsym">\(\boldsymbol\delta\)</div><div class="ndesc">Difference in population mean vectors: \(\boldsymbol\mu_A - \boldsymbol\mu_B\)</div></div>
+  <div class="nrow"><div class="nsym">\(\text{tr}(A)\)</div><div class="ndesc">Trace of matrix \(A\) — sum of diagonal elements; used in the "trace trick"</div></div>
+  <div class="nrow"><div class="nsym">\(|A|\)</div><div class="ndesc">Determinant of matrix \(A\) — measures generalized volume/variance</div></div>
+
+  <div style="height:30px;"></div>
+</section>
+
+</div><!-- /inner -->
+</main>
+
+<script>
+const links = document.querySelectorAll('.nav-a');
+const sections = document.querySelectorAll('section');
+function onScroll(){
+  let cur='';
+  sections.forEach(s=>{if(s.getBoundingClientRect().top<=110)cur=s.id;});
+  links.forEach(a=>{
+    a.classList.remove('active');
+    if(a.getAttribute('href')==='#'+cur)a.classList.add('active');
+  });
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+onScroll();
+</script>
+</body>
+</html>

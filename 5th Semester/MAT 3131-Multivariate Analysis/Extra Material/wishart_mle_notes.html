@@ -1,0 +1,1384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wishart Distribution & MLE — Deep Dive Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  --bg: #F2F5F9;
+  --card: #FFFFFF;
+  --sidebar-bg: #14213D;
+  --sidebar-text: #C8D6E5;
+  --sidebar-active: #E2F0FB;
+  --sidebar-hover: #1E3358;
+  --accent: #1A56DB;
+  --text: #1C2533;
+  --muted: #5A6A82;
+  --border: #DDE3ED;
+
+  --def-bg: #FFF8E6;
+  --def-border: #D48C00;
+  --def-head: #7A5200;
+
+  --thm-bg: #EBF3FF;
+  --thm-border: #1A56DB;
+  --thm-head: #0F3A8A;
+
+  --proof-bg: #EFFBF3;
+  --proof-border: #16A34A;
+  --proof-head: #0E5C2E;
+
+  --key-bg: #F4EEFF;
+  --key-border: #7C3AED;
+  --key-head: #4C1D95;
+
+  --rem-bg: #FFF0F0;
+  --rem-border: #E11D48;
+  --rem-head: #881337;
+
+  --analogy-bg: #F0FAF6;
+  --analogy-border: #0D9488;
+  --analogy-head: #064E3B;
+
+  --step-bg: #F8FAFF;
+  --step-border: #6B8FD4;
+
+  --sidebar-w: 270px;
+  --content-max: 820px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; font-size: 16px; }
+
+body {
+  font-family: 'Inter', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  display: flex;
+  min-height: 100vh;
+}
+
+/* Native MathML: formulas render without a CDN or JavaScript dependency. */
+math {
+  font-family: "STIX Two Math", "Cambria Math", "Latin Modern Math", serif;
+  max-width: 100%;
+}
+
+math[display="block"] {
+  display: block;
+  overflow-x: auto;
+  overflow-y: hidden;
+  margin: 1rem auto;
+  padding: 0.2rem 0;
+}
+
+/* ── Sidebar ── */
+#sidebar {
+  width: var(--sidebar-w);
+  background: var(--sidebar-bg);
+  position: fixed;
+  top: 0; left: 0;
+  height: 100vh;
+  overflow-y: auto;
+  padding: 28px 0 40px;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+}
+
+#sidebar::-webkit-scrollbar { width: 4px; }
+#sidebar::-webkit-scrollbar-thumb { background: #3A5078; border-radius: 4px; }
+
+.sidebar-title {
+  font-family: 'Lora', serif;
+  color: #FFFFFF;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding: 0 20px 6px;
+  border-bottom: 1px solid #2A3F60;
+  margin-bottom: 8px;
+}
+
+.sidebar-sub {
+  font-family: 'Inter', sans-serif;
+  color: #7B97B8;
+  font-size: 0.72rem;
+  font-weight: 400;
+  padding: 0 20px 20px;
+  line-height: 1.4;
+}
+
+.nav-section {
+  padding: 8px 0;
+}
+
+.nav-label {
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: #4E6A8A;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 4px 20px 4px;
+  margin-top: 6px;
+}
+
+.nav-link {
+  display: block;
+  padding: 7px 20px 7px 24px;
+  color: var(--sidebar-text);
+  text-decoration: none;
+  font-size: 0.8rem;
+  font-weight: 400;
+  line-height: 1.35;
+  border-left: 2px solid transparent;
+  transition: background 0.15s, color 0.15s;
+}
+
+.nav-link:hover {
+  background: var(--sidebar-hover);
+  color: #E8F2FF;
+}
+
+.nav-link.active {
+  color: #FFFFFF;
+  border-left-color: #5B9BF8;
+  background: #1E3358;
+  font-weight: 500;
+}
+
+.nav-link.sub {
+  padding-left: 36px;
+  font-size: 0.75rem;
+  color: #8BAAC8;
+}
+
+/* ── Main ── */
+#main {
+  margin-left: var(--sidebar-w);
+  flex: 1;
+  padding: 0 24px 80px;
+}
+
+.content-inner {
+  max-width: var(--content-max);
+  margin: 0 auto;
+}
+
+/* ── Hero ── */
+.hero {
+  background: linear-gradient(135deg, #14213D 0%, #1A3A6B 60%, #0F4C8A 100%);
+  color: white;
+  padding: 52px 40px 44px;
+  margin: 0 -24px 40px;
+  border-bottom: 3px solid #2A6DD9;
+}
+
+.hero-eyebrow {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: #7BB3F8;
+  text-transform: uppercase;
+  margin-bottom: 14px;
+}
+
+.hero h1 {
+  font-family: 'Lora', serif;
+  font-size: 2.1rem;
+  font-weight: 700;
+  line-height: 1.22;
+  margin-bottom: 14px;
+  color: #FFFFFF;
+}
+
+.hero-desc {
+  color: #A9C5E8;
+  font-size: 0.92rem;
+  line-height: 1.65;
+  max-width: 600px;
+  margin-bottom: 22px;
+}
+
+.hero-chips {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.chip {
+  background: rgba(255,255,255,0.12);
+  color: #C5DDF8;
+  border: 1px solid rgba(255,255,255,0.2);
+  border-radius: 100px;
+  padding: 4px 14px;
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+
+/* ── Section headers ── */
+.part-label {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #1A56DB;
+  background: #EBF3FF;
+  border-radius: 4px;
+  padding: 2px 10px;
+  margin-bottom: 12px;
+}
+
+h2.section-heading {
+  font-family: 'Lora', serif;
+  font-size: 1.55rem;
+  font-weight: 700;
+  color: #0D1B30;
+  margin-bottom: 6px;
+  line-height: 1.28;
+  padding-top: 4px;
+}
+
+h2.section-heading::before {
+  content: '';
+  display: block;
+  width: 36px;
+  height: 3px;
+  background: #1A56DB;
+  margin-bottom: 14px;
+  border-radius: 2px;
+}
+
+h3.subsection {
+  font-family: 'Lora', serif;
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: #1A3060;
+  margin: 28px 0 10px;
+}
+
+.section-intro {
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.7;
+  margin-bottom: 22px;
+}
+
+/* ── Boxes ── */
+.box {
+  border-radius: 8px;
+  border-left: 4px solid;
+  padding: 16px 20px;
+  margin: 20px 0;
+}
+
+.box-head {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.box-head::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.box p, .box li { font-size: 0.88rem; line-height: 1.72; color: var(--text); }
+.box ul, .box ol { padding-left: 20px; }
+.box li { margin-bottom: 5px; }
+
+.def { background: var(--def-bg); border-color: var(--def-border); }
+.def .box-head { color: var(--def-head); }
+.def .box-head::before { background: var(--def-border); }
+
+.thm { background: var(--thm-bg); border-color: var(--thm-border); }
+.thm .box-head { color: var(--thm-head); }
+.thm .box-head::before { background: var(--thm-border); }
+
+.proof { background: var(--proof-bg); border-color: var(--proof-border); }
+.proof .box-head { color: var(--proof-head); }
+.proof .box-head::before { background: var(--proof-border); }
+
+.key { background: var(--key-bg); border-color: var(--key-border); }
+.key .box-head { color: var(--key-head); }
+.key .box-head::before { background: var(--key-border); }
+
+.rem { background: var(--rem-bg); border-color: var(--rem-border); }
+.rem .box-head { color: var(--rem-head); }
+.rem .box-head::before { background: var(--rem-border); }
+
+.analogy { background: var(--analogy-bg); border-color: var(--analogy-border); }
+.analogy .box-head { color: var(--analogy-head); }
+.analogy .box-head::before { background: var(--analogy-border); }
+
+/* ── Step-by-step derivation ── */
+.derivation {
+  background: var(--step-bg);
+  border: 1px solid var(--step-border);
+  border-radius: 8px;
+  padding: 6px 0;
+  margin: 20px 0;
+}
+
+.derivation-title {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #3A5EA8;
+  padding: 10px 20px 8px;
+  border-bottom: 1px solid #D0DDEE;
+  margin-bottom: 4px;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  border-bottom: 1px solid #E6EDF8;
+}
+
+.step:last-child { border-bottom: none; }
+
+.step-math {
+  padding: 14px 20px;
+  font-size: 0.92rem;
+  background: #F8FAFF;
+  border-right: 1px solid #D0DDEE;
+  overflow-x: auto;
+}
+
+.step-reason {
+  padding: 14px 18px;
+  font-size: 0.8rem;
+  color: #3A5278;
+  line-height: 1.62;
+  background: #FDFEFF;
+}
+
+.step-reason strong {
+  display: block;
+  font-size: 0.67rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #1A56DB;
+  margin-bottom: 4px;
+}
+
+/* ── Comparison / analogy table ── */
+.compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  margin: 18px 0;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.compare-table th {
+  background: #1A3060;
+  color: white;
+  padding: 11px 16px;
+  font-weight: 600;
+  font-size: 0.78rem;
+  text-align: left;
+}
+
+.compare-table td {
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--border);
+  line-height: 1.55;
+  vertical-align: middle;
+}
+
+.compare-table tr:nth-child(even) td { background: #F5F8FF; }
+.compare-table tr:last-child td { border-bottom: none; }
+.compare-table td:first-child { font-weight: 500; color: #1A3060; }
+
+/* ── inline code / formula highlight ── */
+.formula-inline {
+  background: #EBF1FF;
+  border: 1px solid #B8CEFD;
+  border-radius: 5px;
+  padding: 1px 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82em;
+  color: #1A3A8A;
+}
+
+/* ── Matrix box ── */
+.matrix-display {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 18px 0;
+  overflow-x: auto;
+}
+
+/* ── Section separator ── */
+.sep {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 48px 0;
+}
+
+/* ── prose ── */
+p {
+  font-size: 0.9rem;
+  line-height: 1.78;
+  color: var(--text);
+  margin-bottom: 13px;
+}
+
+.lead {
+  font-size: 0.97rem;
+  line-height: 1.8;
+  color: #2A3A52;
+  font-weight: 400;
+}
+
+section { margin-bottom: 52px; }
+
+/* ── Result highlight ── */
+.result-bar {
+  background: linear-gradient(90deg, #14213D 0%, #1A3A6B 100%);
+  color: white;
+  border-radius: 8px;
+  padding: 16px 22px;
+  margin: 20px 0;
+  font-size: 0.92rem;
+}
+
+.result-bar .label {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #7BAAF5;
+  margin-bottom: 7px;
+}
+
+/* ── QED ── */
+.qed {
+  text-align: right;
+  font-style: italic;
+  color: var(--proof-head);
+  font-size: 0.85rem;
+  padding: 8px 20px 10px;
+}
+
+/* ── Info grid ── */
+.info-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin: 20px 0;
+}
+
+.info-card {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px 18px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+}
+
+.info-card .ic-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 7px;
+}
+
+.info-card .ic-content {
+  font-size: 0.87rem;
+  color: var(--text);
+  line-height: 1.6;
+}
+
+/* ── Notation table ── */
+.notation-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.86rem;
+}
+
+.notation-row:last-child { border-bottom: none; }
+.notation-sym { min-width: 100px; font-family: 'JetBrains Mono', monospace; color: #1A3A8A; font-size: 0.82em; }
+.notation-desc { color: var(--muted); line-height: 1.55; }
+
+/* ── scrollbar ── */
+::-webkit-scrollbar { width: 6px; height: 5px; }
+::-webkit-scrollbar-thumb { background: #B0BDD0; border-radius: 3px; }
+
+/* ── responsive ── */
+@media (max-width: 900px) {
+  #sidebar { display: none; }
+  #main { margin-left: 0; }
+  .step { grid-template-columns: 1fr; }
+  .step-math { border-right: none; border-bottom: 1px solid #D0DDEE; }
+  .info-grid { grid-template-columns: 1fr; }
+  .hero { padding: 36px 20px 30px; margin: 0 -24px 32px; }
+  h2.section-heading { font-size: 1.3rem; }
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ SIDEBAR ═══════════════ -->
+<nav id="sidebar">
+  <div class="sidebar-title">Multivariate Analysis</div>
+  <div class="sidebar-sub">Wishart Distribution &amp; MLE<br>Manipal Institute of Technology</div>
+
+  <div class="nav-section">
+    <div class="nav-label">Part I — Wishart</div>
+    <a class="nav-link" href="#intro">Univariate Analogy</a>
+    <a class="nav-link" href="#cross-product">Cross-Product Matrix</a>
+    <a class="nav-link" href="#definition">Wishart Definition</a>
+    <a class="nav-link" href="#chi-link">Link to Chi-Square</a>
+    <a class="nav-link" href="#why">Why Wishart Matters</a>
+  </div>
+
+  <div class="nav-section">
+    <div class="nav-label">Part II — Properties</div>
+    <a class="nav-link" href="#prop1">P-1: Additivity</a>
+    <a class="nav-link" href="#prop2">P-2: Transformation</a>
+    <a class="nav-link" href="#prop3">P-3: Quadratic Form</a>
+  </div>
+
+  <div class="nav-section">
+    <div class="nav-label">Part III — MLE</div>
+    <a class="nav-link" href="#sampling">Sampling from MND</a>
+    <a class="nav-link" href="#likelihood">Likelihood Setup</a>
+    <a class="nav-link" href="#mle-mu">MLE of Mean (μ)</a>
+    <a class="nav-link sub" href="#mle-mu-expand">→ Quadratic expansion</a>
+    <a class="nav-link sub" href="#mle-mu-deriv">→ Differentiation</a>
+    <a class="nav-link" href="#mle-sigma">MLE of Covariance (Σ)</a>
+    <a class="nav-link sub" href="#trace-trick">→ Trace trick</a>
+    <a class="nav-link sub" href="#sigma-deriv">→ Differentiation</a>
+    <a class="nav-link" href="#summary">Final Results</a>
+  </div>
+
+  <div class="nav-section">
+    <div class="nav-label">Appendix</div>
+    <a class="nav-link" href="#matrix-calc">Matrix Calculus</a>
+    <a class="nav-link" href="#notation">Notation Guide</a>
+  </div>
+</nav>
+
+<!-- ═══════════════ MAIN ═══════════════ -->
+<main id="main">
+<div class="content-inner">
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-eyebrow">Multivariate Analysis — Deep Dive Notes</div>
+  <h1>Wishart Distribution<br>&amp; Maximum Likelihood Estimation</h1>
+  <p class="hero-desc">
+    A complete treatment of the Wishart distribution — its motivation, definition, and three key properties —
+    followed by a fully worked derivation of the MLE for the mean vector and covariance matrix of a multivariate normal population.
+  </p>
+  <div class="hero-chips">
+    <span class="chip">Wishart Distribution</span>
+    <span class="chip">Properties &amp; Proofs</span>
+    <span class="chip">MLE Derivation</span>
+    <span class="chip">Matrix Calculus</span>
+    <span class="chip">Trace Trick</span>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     PART I — THE WISHART DISTRIBUTION
+     ════════════════════════════════════════ -->
+
+<section id="intro">
+  <div class="part-label">Part I · Wishart Distribution</div>
+  <h2 class="section-heading">1. The Univariate Analogy</h2>
+  <p class="lead">
+    Before jumping into matrices, recall what happens in <strong>univariate statistics</strong> when you square and sum standard normal random variables.
+  </p>
+
+  <div class="box analogy">
+    <div class="box-head">Univariate Recall — Chi-Square</div>
+    <p>
+      If <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>Z</mi><mn>1</mn></msub><mo>,</mo><msub><mi>Z</mi><mn>2</mn></msub><mo>,</mo><mi>…</mi><mo>,</mo><msub><mi>Z</mi><mi>n</mi></msub><mo>∼</mo><mi>N</mi><mrow><mo stretchy="true" form="prefix">(</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">Z_1, Z_2, \ldots, Z_n \sim N(0,1)</annotation></semantics></math> are <em>independent</em>, then
+      <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><msubsup><mi>Z</mi><mi>i</mi><mn>2</mn></msubsup><mo>∼</mo><msubsup><mi>χ</mi><mi>n</mi><mn>2</mn></msubsup></mrow><annotation encoding="application/x-tex">\sum_{i=1}^{n} Z_i^2 \sim \chi^2_n</annotation></semantics></math>
+      The Chi-square distribution is the distribution of a <strong>sum of squared standard normal variables</strong>.
+      It is characterized by its degrees of freedom <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>n</mi><annotation encoding="application/x-tex">n</annotation></semantics></math>.
+    </p>
+  </div>
+
+  <p>
+    Now the natural question is: <strong>what happens when we move from one variable to several variables?</strong>
+    Instead of a single scalar observation <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>Z</mi><mi>i</mi></msub><annotation encoding="application/x-tex">Z_i</annotation></semantics></math>, suppose each observation is a <em>p-dimensional random vector</em>:
+  </p>
+
+  <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>X</mi><mi>i</mi></msub><mo>=</mo><mrow><mo stretchy="true" form="prefix">(</mo><mtable><mtr><mtd columnalign="center" style="text-align: center"><msub><mi>X</mi><mrow><mi>i</mi><mn>1</mn></mrow></msub></mtd></mtr><mtr><mtd columnalign="center" style="text-align: center"><msub><mi>X</mi><mrow><mi>i</mi><mn>2</mn></mrow></msub></mtd></mtr><mtr><mtd columnalign="center" style="text-align: center"><mi>⋮</mi></mtd></mtr><mtr><mtd columnalign="center" style="text-align: center"><msub><mi>X</mi><mrow><mi>i</mi><mi>p</mi></mrow></msub></mtd></mtr></mtable><mo stretchy="true" form="postfix">)</mo></mrow><mo>,</mo><mspace width="1.0em"></mspace><msub><mi>X</mi><mi>i</mi></msub><mo>∼</mo><msub><mi>N</mi><mi>p</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mn>𝟎</mn><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">X_i = \begin{pmatrix} X_{i1} \\ X_{i2} \\ \vdots \\ X_{ip} \end{pmatrix}, \quad X_i \sim N_p(\mathbf{0}, \Sigma)</annotation></semantics></math>
+
+  <p>
+    Now we don't just calculate a single sum like <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>∑</mo><msubsup><mi>Z</mi><mi>i</mi><mn>2</mn></msubsup></mrow><annotation encoding="application/x-tex">\sum Z_i^2</annotation></semantics></math>. Instead, we need something that captures
+    <strong>sums of squares AND cross-products</strong> of the multiple variables simultaneously.
+    This motivates the <em>cross-product matrix</em>.
+  </p>
+</section>
+
+<!-- ─── Cross-Product Matrix ─── -->
+<section id="cross-product">
+  <h2 class="section-heading">2. The Cross-Product Matrix</h2>
+  <p>
+    For <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>n</mi><annotation encoding="application/x-tex">n</annotation></semantics></math> observations <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>X</mi><mn>1</mn></msub><mo>,</mo><msub><mi>X</mi><mn>2</mn></msub><mo>,</mo><mi>…</mi><mo>,</mo><msub><mi>X</mi><mi>n</mi></msub></mrow><annotation encoding="application/x-tex">X_1, X_2, \ldots, X_n</annotation></semantics></math> each of dimension <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math>, define the <strong>cross-product matrix</strong>:
+  </p>
+
+  <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mo>=</mo><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><msub><mi>X</mi><mi>i</mi></msub><msub><mi>X</mi><mi>i</mi></msub><mi>′</mi></mrow><annotation encoding="application/x-tex">A = \sum_{i=1}^{n} X_i X_i&#39;</annotation></semantics></math>
+
+  <p>
+    This is a <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>×</mo><mi>p</mi></mrow><annotation encoding="application/x-tex">p \times p</annotation></semantics></math> symmetric positive semi-definite matrix. To see exactly what it contains, look at the case <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">p = 2</annotation></semantics></math>:
+  </p>
+
+  <div class="box def">
+    <div class="box-head">Example: p = 2</div>
+    <p>If <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>X</mi><mi>i</mi></msub><mo>=</mo><mrow><mo stretchy="true" form="prefix">(</mo><mtable><mtr><mtd columnalign="center" style="text-align: center"><msub><mi>x</mi><mi>i</mi></msub></mtd></mtr><mtr><mtd columnalign="center" style="text-align: center"><msub><mi>y</mi><mi>i</mi></msub></mtd></mtr></mtable><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">X_i = \begin{pmatrix} x_i \\ y_i \end{pmatrix}</annotation></semantics></math>, then the outer product is:</p>
+    <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>X</mi><mi>i</mi></msub><msub><mi>X</mi><mi>i</mi></msub><mi>′</mi><mo>=</mo><mrow><mo stretchy="true" form="prefix">(</mo><mtable><mtr><mtd columnalign="center" style="text-align: center"><msub><mi>x</mi><mi>i</mi></msub></mtd></mtr><mtr><mtd columnalign="center" style="text-align: center"><msub><mi>y</mi><mi>i</mi></msub></mtd></mtr></mtable><mo stretchy="true" form="postfix">)</mo></mrow><mrow><mo stretchy="true" form="prefix">(</mo><mtable><mtr><mtd columnalign="center" style="text-align: center"><msub><mi>x</mi><mi>i</mi></msub></mtd><mtd columnalign="center" style="text-align: center"><msub><mi>y</mi><mi>i</mi></msub></mtd></mtr></mtable><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mrow><mo stretchy="true" form="prefix">(</mo><mtable><mtr><mtd columnalign="center" style="text-align: center"><msubsup><mi>x</mi><mi>i</mi><mn>2</mn></msubsup></mtd><mtd columnalign="center" style="text-align: center"><msub><mi>x</mi><mi>i</mi></msub><msub><mi>y</mi><mi>i</mi></msub></mtd></mtr><mtr><mtd columnalign="center" style="text-align: center"><msub><mi>x</mi><mi>i</mi></msub><msub><mi>y</mi><mi>i</mi></msub></mtd><mtd columnalign="center" style="text-align: center"><msubsup><mi>y</mi><mi>i</mi><mn>2</mn></msubsup></mtd></mtr></mtable><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">X_i X_i&#39; = \begin{pmatrix} x_i \\ y_i \end{pmatrix} \begin{pmatrix} x_i &amp; y_i \end{pmatrix}
+      = \begin{pmatrix} x_i^2 &amp; x_i y_i \\ x_i y_i &amp; y_i^2 \end{pmatrix}</annotation></semantics></math>
+    <p>Summing over all observations:</p>
+    <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mo>=</mo><mrow><mo stretchy="true" form="prefix">(</mo><mtable><mtr><mtd columnalign="center" style="text-align: center"><mo>∑</mo><msubsup><mi>x</mi><mi>i</mi><mn>2</mn></msubsup></mtd><mtd columnalign="center" style="text-align: center"><mo>∑</mo><msub><mi>x</mi><mi>i</mi></msub><msub><mi>y</mi><mi>i</mi></msub></mtd></mtr><mtr><mtd columnalign="center" style="text-align: center"><mo>∑</mo><msub><mi>x</mi><mi>i</mi></msub><msub><mi>y</mi><mi>i</mi></msub></mtd><mtd columnalign="center" style="text-align: center"><mo>∑</mo><msubsup><mi>y</mi><mi>i</mi><mn>2</mn></msubsup></mtd></mtr></mtable><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">A = \begin{pmatrix} \sum x_i^2 &amp; \sum x_i y_i \\ \sum x_i y_i &amp; \sum y_i^2 \end{pmatrix}</annotation></semantics></math>
+    <p>The matrix contains <strong>sums of squares on the diagonal</strong> and <strong>sums of cross-products off the diagonal</strong>.</p>
+  </div>
+
+  <div class="box analogy">
+    <div class="box-head">Role in Multivariate Analysis</div>
+    <p>
+      In <strong>univariate</strong> statistics, the sum of squares <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>∑</mo><msubsup><mi>x</mi><mi>i</mi><mn>2</mn></msubsup></mrow><annotation encoding="application/x-tex">\sum x_i^2</annotation></semantics></math> plays a central role (it feeds directly into variances, chi-square tests, etc.).
+      In <strong>multivariate</strong> analysis, the cross-product matrix <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>A</mi><annotation encoding="application/x-tex">A</annotation></semantics></math> plays exactly the same role — it is the matrix generalization of the sum of squares.
+    </p>
+  </div>
+</section>
+
+<!-- ─── Definition ─── -->
+<section id="definition">
+  <h2 class="section-heading">3. The Wishart Distribution — Definition</h2>
+
+  <div class="box def">
+    <div class="box-head">Definition — Wishart Distribution</div>
+    <p>
+      Suppose <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>X</mi><mn>1</mn></msub><mo>,</mo><msub><mi>X</mi><mn>2</mn></msub><mo>,</mo><mi>…</mi><mo>,</mo><msub><mi>X</mi><mi>n</mi></msub><mover><mo>∼</mo><mrow><mi>i</mi><mi>i</mi><mi>d</mi></mrow></mover><msub><mi>N</mi><mi>p</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mn>𝟎</mn><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">X_1, X_2, \ldots, X_n \overset{iid}{\sim} N_p(\mathbf{0}, \Sigma)</annotation></semantics></math> (independent <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math>-dimensional normal vectors with <strong>zero mean</strong>).
+      Then the cross-product matrix
+      <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mo>=</mo><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><msub><mi>X</mi><mi>i</mi></msub><msub><mi>X</mi><mi>i</mi></msub><mi>′</mi></mrow><annotation encoding="application/x-tex">A = \sum_{i=1}^{n} X_i X_i&#39;</annotation></semantics></math>
+      follows a <strong>Wishart distribution</strong>:
+      <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><menclose notation="box"><mrow><mi>A</mi><mo>∼</mo><msub><mi>W</mi><mi>p</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>n</mi><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow></menclose><annotation encoding="application/x-tex">\boxed{A \sim W_p(n, \Sigma)}</annotation></semantics></math>
+      where:
+    </p>
+    <ul>
+      <li><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math> = dimension of the random vector (number of variables)</li>
+      <li><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>n</mi><annotation encoding="application/x-tex">n</annotation></semantics></math> = degrees of freedom</li>
+      <li><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Σ</mi><annotation encoding="application/x-tex">\Sigma</annotation></semantics></math> = <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>×</mo><mi>p</mi></mrow><annotation encoding="application/x-tex">p \times p</annotation></semantics></math> covariance matrix</li>
+      <li><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>A</mi><annotation encoding="application/x-tex">A</annotation></semantics></math> = random <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>×</mo><mi>p</mi></mrow><annotation encoding="application/x-tex">p \times p</annotation></semantics></math> symmetric positive definite matrix</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ─── Link to Chi-Square ─── -->
+<section id="chi-link">
+  <h2 class="section-heading">4. Connection to the Chi-Square Distribution</h2>
+
+  <div class="box rem">
+    <div class="box-head">Key Insight</div>
+    <p>
+      <strong>"Wishart distribution is a multivariate generalization of the Chi-square distribution."</strong>
+    </p>
+  </div>
+
+  <p>When the dimension is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">p = 1</annotation></semantics></math>:</p>
+
+  <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mo>=</mo><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><msubsup><mi>X</mi><mi>i</mi><mn>2</mn></msubsup><mo>,</mo><mspace width="1.0em"></mspace><msub><mi>X</mi><mi>i</mi></msub><mo>∼</mo><mi>N</mi><mrow><mo stretchy="true" form="prefix">(</mo><mn>0</mn><mo>,</mo><msup><mi>σ</mi><mn>2</mn></msup><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">A = \sum_{i=1}^{n} X_i^2, \quad X_i \sim N(0, \sigma^2)</annotation></semantics></math>
+  <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>⇒</mo><mfrac><mi>A</mi><msup><mi>σ</mi><mn>2</mn></msup></mfrac><mo>=</mo><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><msup><mrow><mo stretchy="true" form="prefix">(</mo><mfrac><msub><mi>X</mi><mi>i</mi></msub><mi>σ</mi></mfrac><mo stretchy="true" form="postfix">)</mo></mrow><mn>2</mn></msup><mo>∼</mo><msubsup><mi>χ</mi><mi>n</mi><mn>2</mn></msubsup></mrow><annotation encoding="application/x-tex">\Rightarrow \frac{A}{\sigma^2} = \sum_{i=1}^{n} \left(\frac{X_i}{\sigma}\right)^2 \sim \chi^2_n</annotation></semantics></math>
+
+  <p>So the Wishart <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>W</mi><mn>1</mn></msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>n</mi><mo>,</mo><msup><mi>σ</mi><mn>2</mn></msup><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">W_1(n, \sigma^2)</annotation></semantics></math> reduces to <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>σ</mi><mn>2</mn></msup><mo>⋅</mo><msubsup><mi>χ</mi><mi>n</mi><mn>2</mn></msubsup></mrow><annotation encoding="application/x-tex">\sigma^2 \cdot \chi^2_n</annotation></semantics></math>. This is precisely the special case.</p>
+
+  <table class="compare-table">
+    <thead>
+      <tr><th>Feature</th><th>Univariate (p = 1)</th><th>Multivariate (p ≥ 2)</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Distribution</td><td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msubsup><mi>χ</mi><mi>n</mi><mn>2</mn></msubsup><annotation encoding="application/x-tex">\chi^2_n</annotation></semantics></math></td><td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>W</mi><mi>p</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>n</mi><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">W_p(n, \Sigma)</annotation></semantics></math></td></tr>
+      <tr><td>Object</td><td>Scalar</td><td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>×</mo><mi>p</mi></mrow><annotation encoding="application/x-tex">p \times p</annotation></semantics></math> matrix</td></tr>
+      <tr><td>Built from</td><td>Squared normals</td><td>Outer products <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>X</mi><mi>i</mi></msub><msub><mi>X</mi><mi>i</mi></msub><mi>′</mi></mrow><annotation encoding="application/x-tex">X_i X_i&#39;</annotation></semantics></math></td></tr>
+      <tr><td>Parameter</td><td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>σ</mi><mn>2</mn></msup><annotation encoding="application/x-tex">\sigma^2</annotation></semantics></math> (variance)</td><td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Σ</mi><annotation encoding="application/x-tex">\Sigma</annotation></semantics></math> (covariance matrix)</td></tr>
+      <tr><td>Degrees of freedom</td><td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>n</mi><annotation encoding="application/x-tex">n</annotation></semantics></math></td><td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>n</mi><annotation encoding="application/x-tex">n</annotation></semantics></math></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ─── Why Wishart ─── -->
+<section id="why">
+  <h2 class="section-heading">5. Why Do We Need the Wishart Distribution?</h2>
+
+  <p>
+    Suppose <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>X</mi><mn>1</mn></msub><mo>,</mo><msub><mi>X</mi><mn>2</mn></msub><mo>,</mo><mi>…</mi><mo>,</mo><msub><mi>X</mi><mi>n</mi></msub><mo>∼</mo><msub><mi>N</mi><mi>p</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>𝛍</mi><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">X_1, X_2, \ldots, X_n \sim N_p(\boldsymbol{\mu}, \Sigma)</annotation></semantics></math> (now with a non-zero mean <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>𝛍</mi><annotation encoding="application/x-tex">\boldsymbol{\mu}</annotation></semantics></math>).
+    The <strong>sample covariance matrix</strong> is:
+  </p>
+
+  <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>S</mi><mo>=</mo><mfrac><mn>1</mn><mrow><mi>n</mi><mo>−</mo><mn>1</mn></mrow></mfrac><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mover><mi>X</mi><mo accent="true">‾</mo></mover><mo stretchy="true" form="postfix">)</mo></mrow><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mover><mi>X</mi><mo accent="true">‾</mo></mover><mo stretchy="true" form="postfix">)</mo></mrow><mi>′</mi></mrow><annotation encoding="application/x-tex">S = \frac{1}{n-1} \sum_{i=1}^{n} (X_i - \bar{X})(X_i - \bar{X})&#39;</annotation></semantics></math>
+
+  <div class="box thm">
+    <div class="box-head">Theorem — Distribution of Sample Covariance</div>
+    <p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mo stretchy="true" form="prefix">(</mo><mi>n</mi><mo>−</mo><mn>1</mn><mo stretchy="true" form="postfix">)</mo></mrow><mi>S</mi><mo>∼</mo><msub><mi>W</mi><mi>p</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>n</mi><mo>−</mo><mn>1</mn><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">(n-1)S \sim W_p(n-1, \Sigma)</annotation></semantics></math></p>
+    <p>Equivalently, if <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mo>=</mo><msubsup><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></msubsup><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>′</mi></mrow><annotation encoding="application/x-tex">A = \sum_{i=1}^n (X_i - \boldsymbol{\mu})(X_i - \boldsymbol{\mu})&#39;</annotation></semantics></math> (using the true mean), then <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mo>∼</mo><msub><mi>W</mi><mi>p</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>n</mi><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">A \sim W_p(n, \Sigma)</annotation></semantics></math>.</p>
+  </div>
+
+  <div class="box analogy">
+    <div class="box-head">Univariate Analogy</div>
+    <p>
+      In univariate statistics: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac displaystyle="true"><mrow><mrow><mo stretchy="true" form="prefix">(</mo><mi>n</mi><mo>−</mo><mn>1</mn><mo stretchy="true" form="postfix">)</mo></mrow><msup><mi>s</mi><mn>2</mn></msup></mrow><msup><mi>σ</mi><mn>2</mn></msup></mfrac><mo>∼</mo><msubsup><mi>χ</mi><mrow><mi>n</mi><mo>−</mo><mn>1</mn></mrow><mn>2</mn></msubsup></mrow><annotation encoding="application/x-tex">\dfrac{(n-1)s^2}{\sigma^2} \sim \chi^2_{n-1}</annotation></semantics></math>
+      <br><br>
+      This is identical in spirit — the sample variance (scaled) follows a chi-square distribution.
+      The Wishart is <em>exactly that</em> generalized to matrices.
+    </p>
+  </div>
+
+  <p>
+    The Wishart distribution is the tool we use to make inference about the covariance matrix <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Σ</mi><annotation encoding="application/x-tex">\Sigma</annotation></semantics></math>.
+    Whenever you need to test hypotheses about <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Σ</mi><annotation encoding="application/x-tex">\Sigma</annotation></semantics></math>, or find its MLE, or reason about the
+    distribution of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>S</mi><annotation encoding="application/x-tex">S</annotation></semantics></math>, the Wishart distribution is what you need.
+  </p>
+</section>
+
+<hr class="sep">
+
+<!-- ════════════════════════════════════════
+     PART II — PROPERTIES
+     ════════════════════════════════════════ -->
+
+<section id="prop1">
+  <div class="part-label">Part II · Properties of the Wishart Distribution</div>
+  <h2 class="section-heading">6. Property 1 — Additivity</h2>
+
+  <div class="box thm">
+    <div class="box-head">Theorem P-1</div>
+    <p>
+      If <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>A</mi><mn>1</mn></msub><mo>∼</mo><msub><mi>W</mi><mi>p</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>n</mi><mn>1</mn></msub><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">A_1 \sim W_p(n_1, \Sigma)</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>A</mi><mn>2</mn></msub><mo>∼</mo><msub><mi>W</mi><mi>p</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>n</mi><mn>2</mn></msub><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">A_2 \sim W_p(n_2, \Sigma)</annotation></semantics></math> are <strong>independent</strong>, then:
+      <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>A</mi><mn>1</mn></msub><mo>+</mo><msub><mi>A</mi><mn>2</mn></msub><mo>∼</mo><msub><mi>W</mi><mi>p</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>n</mi><mn>1</mn></msub><mo>+</mo><msub><mi>n</mi><mn>2</mn></msub><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">A_1 + A_2 \sim W_p(n_1 + n_2, \Sigma)</annotation></semantics></math>
+      <em>Degrees of freedom add</em> when you add independent Wishart matrices with the same covariance.
+    </p>
+  </div>
+
+  <div class="box analogy">
+    <div class="box-head">Chi-Square Analogy</div>
+    <p>
+      If <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>X</mi><mo>∼</mo><msubsup><mi>χ</mi><msub><mi>n</mi><mn>1</mn></msub><mn>2</mn></msubsup></mrow><annotation encoding="application/x-tex">X \sim \chi^2_{n_1}</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Y</mi><mo>∼</mo><msubsup><mi>χ</mi><msub><mi>n</mi><mn>2</mn></msub><mn>2</mn></msubsup></mrow><annotation encoding="application/x-tex">Y \sim \chi^2_{n_2}</annotation></semantics></math> independently, then <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>X</mi><mo>+</mo><mi>Y</mi><mo>∼</mo><msubsup><mi>χ</mi><mrow><msub><mi>n</mi><mn>1</mn></msub><mo>+</mo><msub><mi>n</mi><mn>2</mn></msub></mrow><mn>2</mn></msubsup></mrow><annotation encoding="application/x-tex">X + Y \sim \chi^2_{n_1 + n_2}</annotation></semantics></math>.
+      <br>The Wishart additivity property is exactly the matrix version of this.
+    </p>
+    <p><em>"Wishart property is the matrix version of the Chi-square addition property."</em></p>
+  </div>
+
+  <div class="box proof">
+    <div class="box-head">Proof (Sketch)</div>
+    <p>
+      If <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>A</mi><mn>1</mn></msub><mo>=</mo><msubsup><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><msub><mi>n</mi><mn>1</mn></msub></msubsup><msub><mi>X</mi><mi>i</mi></msub><msub><mi>X</mi><mi>i</mi></msub><mi>′</mi></mrow><annotation encoding="application/x-tex">A_1 = \sum_{i=1}^{n_1} X_i X_i&#39;</annotation></semantics></math> with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>X</mi><mi>i</mi></msub><mo>∼</mo><msub><mi>N</mi><mi>p</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mn>0</mn><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">X_i \sim N_p(0,\Sigma)</annotation></semantics></math> independently, and
+      <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>A</mi><mn>2</mn></msub><mo>=</mo><msubsup><mo>∑</mo><mrow><mi>j</mi><mo>=</mo><mn>1</mn></mrow><msub><mi>n</mi><mn>2</mn></msub></msubsup><msub><mi>Y</mi><mi>j</mi></msub><msub><mi>Y</mi><mi>j</mi></msub><mi>′</mi></mrow><annotation encoding="application/x-tex">A_2 = \sum_{j=1}^{n_2} Y_j Y_j&#39;</annotation></semantics></math> with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>Y</mi><mi>j</mi></msub><mo>∼</mo><msub><mi>N</mi><mi>p</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mn>0</mn><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">Y_j \sim N_p(0,\Sigma)</annotation></semantics></math> independently, and
+      <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">{</mo><msub><mi>X</mi><mi>i</mi></msub><mo stretchy="false" form="postfix">}</mo></mrow><annotation encoding="application/x-tex">\{X_i\}</annotation></semantics></math> are independent of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">{</mo><msub><mi>Y</mi><mi>j</mi></msub><mo stretchy="false" form="postfix">}</mo></mrow><annotation encoding="application/x-tex">\{Y_j\}</annotation></semantics></math>, then:
+      <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>A</mi><mn>1</mn></msub><mo>+</mo><msub><mi>A</mi><mn>2</mn></msub><mo>=</mo><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><msub><mi>n</mi><mn>1</mn></msub></munderover><msub><mi>X</mi><mi>i</mi></msub><msub><mi>X</mi><mi>i</mi></msub><mi>′</mi><mo>+</mo><munderover><mo>∑</mo><mrow><mi>j</mi><mo>=</mo><mn>1</mn></mrow><msub><mi>n</mi><mn>2</mn></msub></munderover><msub><mi>Y</mi><mi>j</mi></msub><msub><mi>Y</mi><mi>j</mi></msub><mi>′</mi><mo>=</mo><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><mrow><msub><mi>n</mi><mn>1</mn></msub><mo>+</mo><msub><mi>n</mi><mn>2</mn></msub></mrow></munderover><msub><mi>Z</mi><mi>k</mi></msub><msub><mi>Z</mi><mi>k</mi></msub><mi>′</mi></mrow><annotation encoding="application/x-tex">A_1 + A_2 = \sum_{i=1}^{n_1} X_i X_i&#39; + \sum_{j=1}^{n_2} Y_j Y_j&#39; = \sum_{k=1}^{n_1+n_2} Z_k Z_k&#39;</annotation></semantics></math>
+      where the combined <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>n</mi><mn>1</mn></msub><mo>+</mo><msub><mi>n</mi><mn>2</mn></msub></mrow><annotation encoding="application/x-tex">n_1 + n_2</annotation></semantics></math> vectors are all <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>N</mi><mi>p</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mn>0</mn><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">N_p(0,\Sigma)</annotation></semantics></math> i.i.d., giving <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>W</mi><mi>p</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>n</mi><mn>1</mn></msub><mo>+</mo><msub><mi>n</mi><mn>2</mn></msub><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">W_p(n_1+n_2, \Sigma)</annotation></semantics></math>.
+    </p>
+    <div class="qed">∎</div>
+  </div>
+</section>
+
+<!-- ─── Property 2 ─── -->
+<section id="prop2">
+  <h2 class="section-heading">7. Property 2 — Linear Transformation</h2>
+
+  <div class="box thm">
+    <div class="box-head">Theorem P-2</div>
+    <p>
+      If <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mo>∼</mo><msub><mi>W</mi><mi>p</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>n</mi><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">A \sim W_p(n, \Sigma)</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>C</mi><annotation encoding="application/x-tex">C</annotation></semantics></math> is a <strong>fixed <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>q</mi><mo>×</mo><mi>p</mi></mrow><annotation encoding="application/x-tex">q \times p</annotation></semantics></math> matrix</strong> (where <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>q</mi><mo>≤</mo><mi>p</mi></mrow><annotation encoding="application/x-tex">q \leq p</annotation></semantics></math>), then:
+      <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>C</mi><mi>A</mi><mi>C</mi><mi>′</mi><mo>∼</mo><msub><mi>W</mi><mi>q</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>n</mi><mo>,</mo><mspace width="0.167em"></mspace><mi>C</mi><mi>Σ</mi><mi>C</mi><mi>′</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">CAC&#39; \sim W_q(n, \, C\Sigma C&#39;)</annotation></semantics></math>
+      The transformed matrix follows a Wishart distribution of lower dimension <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>q</mi><annotation encoding="application/x-tex">q</annotation></semantics></math>, with covariance <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>C</mi><mi>Σ</mi><mi>C</mi><mi>′</mi></mrow><annotation encoding="application/x-tex">C\Sigma C&#39;</annotation></semantics></math>.
+    </p>
+  </div>
+
+  <div class="box proof">
+    <div class="box-head">Full Proof</div>
+    <div class="derivation" style="margin:10px 0;">
+      <div class="derivation-title">Step-by-Step Derivation</div>
+      <div class="step">
+        <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mo>=</mo><msubsup><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></msubsup><msub><mi>X</mi><mi>i</mi></msub><msub><mi>X</mi><mi>i</mi></msub><mi>′</mi></mrow><annotation encoding="application/x-tex">A = \displaystyle\sum_{i=1}^n X_i X_i&#39;</annotation></semantics></math></div>
+        <div class="step-reason"><strong>Starting Point</strong>Since <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mo>∼</mo><msub><mi>W</mi><mi>p</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>n</mi><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">A \sim W_p(n,\Sigma)</annotation></semantics></math>, it is the cross-product matrix of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>n</mi><annotation encoding="application/x-tex">n</annotation></semantics></math> i.i.d. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>N</mi><mi>p</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mn>0</mn><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">N_p(0,\Sigma)</annotation></semantics></math> vectors.</div>
+      </div>
+      <div class="step">
+        <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>C</mi><mi>A</mi><mi>C</mi><mi>′</mi><mo>=</mo><mi>C</mi><mspace width="-0.167em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><msub><mo>∑</mo><mi>i</mi></msub><msub><mi>X</mi><mi>i</mi></msub><msub><mi>X</mi><mi>i</mi></msub><mi>′</mi><mo stretchy="true" form="postfix">)</mo></mrow><mspace width="-0.167em"></mspace><mi>C</mi><mi>′</mi></mrow><annotation encoding="application/x-tex">CAC&#39; = C\!\left(\sum_i X_i X_i&#39;\right)\!C&#39;</annotation></semantics></math></div>
+        <div class="step-reason"><strong>Substitute</strong>Replace <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>A</mi><annotation encoding="application/x-tex">A</annotation></semantics></math> with its definition and pull <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>C</mi><annotation encoding="application/x-tex">C</annotation></semantics></math> inside.</div>
+      </div>
+      <div class="step">
+        <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>=</mo><msub><mo>∑</mo><mi>i</mi></msub><mi>C</mi><msub><mi>X</mi><mi>i</mi></msub><msub><mi>X</mi><mi>i</mi></msub><mi>′</mi><mi>C</mi><mi>′</mi></mrow><annotation encoding="application/x-tex">= \displaystyle\sum_i C X_i X_i&#39; C&#39;</annotation></semantics></math></div>
+        <div class="step-reason"><strong>Linearity</strong>Matrix multiplication distributes over sums.</div>
+      </div>
+      <div class="step">
+        <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>C</mi><msub><mi>X</mi><mi>i</mi></msub><msub><mi>X</mi><mi>i</mi></msub><mi>′</mi><mi>C</mi><mi>′</mi><mo>=</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>C</mi><msub><mi>X</mi><mi>i</mi></msub><mo stretchy="true" form="postfix">)</mo></mrow><mrow><mo stretchy="true" form="prefix">(</mo><mi>C</mi><msub><mi>X</mi><mi>i</mi></msub><mo stretchy="true" form="postfix">)</mo></mrow><mi>′</mi></mrow><annotation encoding="application/x-tex">CX_i X_i&#39; C&#39; = (CX_i)(CX_i)&#39;</annotation></semantics></math></div>
+        <div class="step-reason"><strong>Key Step</strong>Rearrange using <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mo stretchy="true" form="prefix">(</mo><mi>A</mi><mi>B</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>′</mi><mo>=</mo><mi>B</mi><mi>′</mi><mi>A</mi><mi>′</mi></mrow><annotation encoding="application/x-tex">(AB)&#39; = B&#39;A&#39;</annotation></semantics></math>: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>C</mi><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><msub><mi>X</mi><mi>i</mi></msub><mi>′</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>C</mi><mi>′</mi><mo>=</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>C</mi><msub><mi>X</mi><mi>i</mi></msub><mo stretchy="true" form="postfix">)</mo></mrow><mrow><mo stretchy="true" form="prefix">(</mo><mi>C</mi><msub><mi>X</mi><mi>i</mi></msub><mo stretchy="true" form="postfix">)</mo></mrow><mi>′</mi></mrow><annotation encoding="application/x-tex">C(X_i X_i&#39;)C&#39; = (CX_i)(CX_i)&#39;</annotation></semantics></math>.</div>
+      </div>
+      <div class="step">
+        <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>C</mi><mi>A</mi><mi>C</mi><mi>′</mi><mo>=</mo><msubsup><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></msubsup><mrow><mo stretchy="true" form="prefix">(</mo><mi>C</mi><msub><mi>X</mi><mi>i</mi></msub><mo stretchy="true" form="postfix">)</mo></mrow><mrow><mo stretchy="true" form="prefix">(</mo><mi>C</mi><msub><mi>X</mi><mi>i</mi></msub><mo stretchy="true" form="postfix">)</mo></mrow><mi>′</mi></mrow><annotation encoding="application/x-tex">CAC&#39; = \displaystyle\sum_{i=1}^n (CX_i)(CX_i)&#39;</annotation></semantics></math></div>
+        <div class="step-reason"><strong>Rewrite</strong>The transformed product is the outer product of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>C</mi><msub><mi>X</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">CX_i</annotation></semantics></math>.</div>
+      </div>
+      <div class="step">
+        <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>X</mi><mi>i</mi></msub><mo>∼</mo><msub><mi>N</mi><mi>p</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mn>0</mn><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>⇒</mo><mi>C</mi><msub><mi>X</mi><mi>i</mi></msub><mo>∼</mo><msub><mi>N</mi><mi>q</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mn>0</mn><mo>,</mo><mi>C</mi><mi>Σ</mi><mi>C</mi><mi>′</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">X_i \sim N_p(0,\Sigma) \Rightarrow CX_i \sim N_q(0, C\Sigma C&#39;)</annotation></semantics></math></div>
+        <div class="step-reason"><strong>Normal Transformation</strong>Any linear transformation of a multivariate normal is normal: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>E</mi><mrow><mo stretchy="true" form="prefix">[</mo><mi>C</mi><msub><mi>X</mi><mi>i</mi></msub><mo stretchy="true" form="postfix">]</mo></mrow><mo>=</mo><mi>C</mi><mo>⋅</mo><mn>0</mn><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">E[CX_i] = C\cdot 0 = 0</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext mathvariant="normal">Cov</mtext><mrow><mo stretchy="true" form="prefix">(</mo><mi>C</mi><msub><mi>X</mi><mi>i</mi></msub><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mi>C</mi><mi>Σ</mi><mi>C</mi><mi>′</mi></mrow><annotation encoding="application/x-tex">\text{Cov}(CX_i) = C\Sigma C&#39;</annotation></semantics></math>.</div>
+      </div>
+      <div class="step">
+        <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>∴</mo><mspace width="0.278em"></mspace><mi>C</mi><mi>A</mi><mi>C</mi><mi>′</mi><mo>∼</mo><msub><mi>W</mi><mi>q</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>n</mi><mo>,</mo><mi>C</mi><mi>Σ</mi><mi>C</mi><mi>′</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">\therefore \; CAC&#39; \sim W_q(n, C\Sigma C&#39;)</annotation></semantics></math></div>
+        <div class="step-reason"><strong>Conclusion</strong>The cross-product matrix of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>n</mi><annotation encoding="application/x-tex">n</annotation></semantics></math> i.i.d. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>N</mi><mi>q</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mn>0</mn><mo>,</mo><mi>C</mi><mi>Σ</mi><mi>C</mi><mi>′</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">N_q(0, C\Sigma C&#39;)</annotation></semantics></math> vectors is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>W</mi><mi>q</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>n</mi><mo>,</mo><mi>C</mi><mi>Σ</mi><mi>C</mi><mi>′</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">W_q(n, C\Sigma C&#39;)</annotation></semantics></math> by definition.</div>
+      </div>
+    </div>
+    <div class="qed">∎</div>
+  </div>
+
+  <div class="box rem">
+    <div class="box-head">Geometric Interpretation</div>
+    <p>
+      The matrix <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>C</mi><annotation encoding="application/x-tex">C</annotation></semantics></math> acts as a <strong>dimension reduction operator</strong>. If <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>X</mi><annotation encoding="application/x-tex">X</annotation></semantics></math> has dimension <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>3</mn></mrow><annotation encoding="application/x-tex">p = 3</annotation></semantics></math> and
+      <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>C</mi><mo>=</mo><mrow><mo stretchy="true" form="prefix">(</mo><mtable><mtr><mtd columnalign="center" style="text-align: center"><mn>1</mn></mtd><mtd columnalign="center" style="text-align: center"><mn>0</mn></mtd><mtd columnalign="center" style="text-align: center"><mn>0</mn></mtd></mtr><mtr><mtd columnalign="center" style="text-align: center"><mn>0</mn></mtd><mtd columnalign="center" style="text-align: center"><mn>1</mn></mtd><mtd columnalign="center" style="text-align: center"><mn>0</mn></mtd></mtr></mtable><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">C = \begin{pmatrix} 1 &amp; 0 &amp; 0 \\ 0 &amp; 1 &amp; 0 \end{pmatrix}</annotation></semantics></math>, then <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>C</mi><mi>X</mi><mo>=</mo><mrow><mo stretchy="true" form="prefix">(</mo><mtable><mtr><mtd columnalign="center" style="text-align: center"><msub><mi>X</mi><mn>1</mn></msub></mtd></mtr><mtr><mtd columnalign="center" style="text-align: center"><msub><mi>X</mi><mn>2</mn></msub></mtd></mtr></mtable><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">CX = \begin{pmatrix} X_1 \\ X_2 \end{pmatrix}</annotation></semantics></math>,
+      extracting the first two components. The Wishart distribution changes from <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>W</mi><mn>3</mn></msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>⋯</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">W_3(\cdots)</annotation></semantics></math> to <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>W</mi><mn>2</mn></msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>⋯</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">W_2(\cdots)</annotation></semantics></math> accordingly.
+      This property is essential for proving distributional results of subsets of variables.
+    </p>
+  </div>
+</section>
+
+<!-- ─── Property 3 ─── -->
+<section id="prop3">
+  <h2 class="section-heading">8. Property 3 — Quadratic Form Returns to Chi-Square</h2>
+
+  <div class="box thm">
+    <div class="box-head">Theorem P-3</div>
+    <p>
+      If <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mo>∼</mo><msub><mi>W</mi><mi>p</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>n</mi><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">A \sim W_p(n, \Sigma)</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>𝐚</mi><annotation encoding="application/x-tex">\mathbf{a}</annotation></semantics></math> is any <strong>fixed <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>×</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">p \times 1</annotation></semantics></math> non-zero vector</strong>, then:
+      <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>𝐚</mi><mi>′</mi><mi>A</mi><mi>𝐚</mi><mo>∼</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>𝐚</mi><mi>′</mi><mi>Σ</mi><mi>𝐚</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>⋅</mo><msubsup><mi>χ</mi><mi>n</mi><mn>2</mn></msubsup></mrow><annotation encoding="application/x-tex">\mathbf{a}&#39; A \mathbf{a} \sim ({\mathbf{a}&#39;\Sigma\mathbf{a}}) \cdot \chi^2_n</annotation></semantics></math>
+      or equivalently (scaling to a pivotal quantity):
+      <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><menclose notation="box"><mrow><mfrac><mrow><mi>𝐚</mi><mi>′</mi><mi>A</mi><mi>𝐚</mi></mrow><mrow><mi>𝐚</mi><mi>′</mi><mi>Σ</mi><mi>𝐚</mi></mrow></mfrac><mo>∼</mo><msubsup><mi>χ</mi><mi>n</mi><mn>2</mn></msubsup></mrow></menclose><annotation encoding="application/x-tex">\boxed{\frac{\mathbf{a}&#39;A\mathbf{a}}{\mathbf{a}&#39;\Sigma\mathbf{a}} \sim \chi^2_n}</annotation></semantics></math>
+    </p>
+  </div>
+
+  <p>
+    This is deep: a quadratic form <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>𝐚</mi><mi>′</mi><mi>A</mi><mi>𝐚</mi></mrow><annotation encoding="application/x-tex">\mathbf{a}&#39;A\mathbf{a}</annotation></semantics></math> applied to a Wishart matrix collapses
+    back into a chi-square — the Wishart truly generalizes chi-square in all directions.
+  </p>
+
+  <div class="box proof">
+    <div class="box-head">Full Proof</div>
+    <div class="derivation" style="margin:10px 0;">
+      <div class="derivation-title">Step-by-Step Derivation</div>
+      <div class="step">
+        <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>𝐚</mi><mi>′</mi><mi>A</mi><mi>𝐚</mi><mo>=</mo><mi>𝐚</mi><mi>′</mi><mspace width="-0.167em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><msub><mo>∑</mo><mi>i</mi></msub><msub><mi>X</mi><mi>i</mi></msub><msub><mi>X</mi><mi>i</mi></msub><mi>′</mi><mo stretchy="true" form="postfix">)</mo></mrow><mspace width="-0.167em"></mspace><mi>𝐚</mi></mrow><annotation encoding="application/x-tex">\mathbf{a}&#39;A\mathbf{a} = \mathbf{a}&#39;\!\left(\sum_i X_i X_i&#39;\right)\!\mathbf{a}</annotation></semantics></math></div>
+        <div class="step-reason"><strong>Substitute</strong>Replace <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>A</mi><annotation encoding="application/x-tex">A</annotation></semantics></math> by its definition as the cross-product matrix.</div>
+      </div>
+      <div class="step">
+        <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>=</mo><msubsup><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></msubsup><mi>𝐚</mi><mi>′</mi><msub><mi>X</mi><mi>i</mi></msub><msub><mi>X</mi><mi>i</mi></msub><mi>′</mi><mi>𝐚</mi></mrow><annotation encoding="application/x-tex">= \displaystyle\sum_{i=1}^n \mathbf{a}&#39; X_i X_i&#39; \mathbf{a}</annotation></semantics></math></div>
+        <div class="step-reason"><strong>Distribute</strong>Matrix multiplication distributes over addition.</div>
+      </div>
+      <div class="step">
+        <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>𝐚</mi><mi>′</mi><msub><mi>X</mi><mi>i</mi></msub><msub><mi>X</mi><mi>i</mi></msub><mi>′</mi><mi>𝐚</mi><mo>=</mo><msup><mrow><mo stretchy="true" form="prefix">(</mo><mi>𝐚</mi><mi>′</mi><msub><mi>X</mi><mi>i</mi></msub><mo stretchy="true" form="postfix">)</mo></mrow><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">\mathbf{a}&#39; X_i X_i&#39; \mathbf{a} = (\mathbf{a}&#39;X_i)^2</annotation></semantics></math></div>
+        <div class="step-reason"><strong>Scalar product</strong><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>𝐚</mi><mi>′</mi><msub><mi>X</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">\mathbf{a}&#39;X_i</annotation></semantics></math> is a scalar, so <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mo stretchy="true" form="prefix">(</mo><mi>𝐚</mi><mi>′</mi><msub><mi>X</mi><mi>i</mi></msub><mo stretchy="true" form="postfix">)</mo></mrow><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mi>′</mi><mi>𝐚</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><msup><mrow><mo stretchy="true" form="prefix">(</mo><mi>𝐚</mi><mi>′</mi><msub><mi>X</mi><mi>i</mi></msub><mo stretchy="true" form="postfix">)</mo></mrow><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">(\mathbf{a}&#39;X_i)(X_i&#39;\mathbf{a}) = (\mathbf{a}&#39;X_i)^2</annotation></semantics></math>.</div>
+      </div>
+      <div class="step">
+        <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>𝐚</mi><mi>′</mi><mi>A</mi><mi>𝐚</mi><mo>=</mo><msubsup><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></msubsup><msup><mrow><mo stretchy="true" form="prefix">(</mo><mi>𝐚</mi><mi>′</mi><msub><mi>X</mi><mi>i</mi></msub><mo stretchy="true" form="postfix">)</mo></mrow><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">\mathbf{a}&#39;A\mathbf{a} = \displaystyle\sum_{i=1}^n (\mathbf{a}&#39;X_i)^2</annotation></semantics></math></div>
+        <div class="step-reason"><strong>Rewrite</strong>A sum of squared scalar random variables — this looks like chi-square!</div>
+      </div>
+      <div class="step">
+        <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>𝐚</mi><mi>′</mi><msub><mi>X</mi><mi>i</mi></msub><mo>∼</mo><mi>N</mi><mrow><mo stretchy="true" form="prefix">(</mo><mn>0</mn><mo>,</mo><mspace width="0.167em"></mspace><mi>𝐚</mi><mi>′</mi><mi>Σ</mi><mi>𝐚</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">\mathbf{a}&#39;X_i \sim N(0,\, \mathbf{a}&#39;\Sigma\mathbf{a})</annotation></semantics></math></div>
+        <div class="step-reason"><strong>Distribution of linear combo</strong>Since <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>X</mi><mi>i</mi></msub><mo>∼</mo><msub><mi>N</mi><mi>p</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mn>0</mn><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">X_i \sim N_p(0,\Sigma)</annotation></semantics></math>: mean <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>=</mo><mi>𝐚</mi><mi>′</mi><mo>⋅</mo><mn>0</mn><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">= \mathbf{a}&#39;\cdot 0 = 0</annotation></semantics></math>, variance <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>=</mo><mi>𝐚</mi><mi>′</mi><mi>Σ</mi><mi>𝐚</mi></mrow><annotation encoding="application/x-tex">= \mathbf{a}&#39;\Sigma\mathbf{a}</annotation></semantics></math>.</div>
+      </div>
+      <div class="step">
+        <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>Z</mi><mi>i</mi></msub><mo>=</mo><mfrac displaystyle="true"><mrow><mi>𝐚</mi><mi>′</mi><msub><mi>X</mi><mi>i</mi></msub></mrow><msqrt><mrow><mi>𝐚</mi><mi>′</mi><mi>Σ</mi><mi>𝐚</mi></mrow></msqrt></mfrac><mo>∼</mo><mi>N</mi><mrow><mo stretchy="true" form="prefix">(</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">Z_i = \dfrac{\mathbf{a}&#39;X_i}{\sqrt{\mathbf{a}&#39;\Sigma\mathbf{a}}} \sim N(0,1)</annotation></semantics></math></div>
+        <div class="step-reason"><strong>Standardize</strong>Divide by the standard deviation to get a standard normal.</div>
+      </div>
+      <div class="step">
+        <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac displaystyle="true"><mrow><mi>𝐚</mi><mi>′</mi><mi>A</mi><mi>𝐚</mi></mrow><mrow><mi>𝐚</mi><mi>′</mi><mi>Σ</mi><mi>𝐚</mi></mrow></mfrac><mo>=</mo><msubsup><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></msubsup><msubsup><mi>Z</mi><mi>i</mi><mn>2</mn></msubsup><mo>∼</mo><msubsup><mi>χ</mi><mi>n</mi><mn>2</mn></msubsup></mrow><annotation encoding="application/x-tex">\dfrac{\mathbf{a}&#39;A\mathbf{a}}{\mathbf{a}&#39;\Sigma\mathbf{a}} = \displaystyle\sum_{i=1}^n Z_i^2 \sim \chi^2_n</annotation></semantics></math></div>
+        <div class="step-reason"><strong>Conclude</strong>Sum of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>n</mi><annotation encoding="application/x-tex">n</annotation></semantics></math> squared independent standard normals is <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msubsup><mi>χ</mi><mi>n</mi><mn>2</mn></msubsup><annotation encoding="application/x-tex">\chi^2_n</annotation></semantics></math> by definition.</div>
+      </div>
+    </div>
+    <div class="qed">∎</div>
+  </div>
+
+  <div class="box analogy">
+    <div class="box-head">Summary of the Three Properties</div>
+    <table class="compare-table" style="margin:6px 0 0;">
+      <thead><tr><th>Property</th><th>Statement</th><th>Univariate analogue</th></tr></thead>
+      <tbody>
+        <tr><td>P-1: Additivity</td><td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>A</mi><mn>1</mn></msub><mo>+</mo><msub><mi>A</mi><mn>2</mn></msub><mo>∼</mo><msub><mi>W</mi><mi>p</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>n</mi><mn>1</mn></msub><mo>+</mo><msub><mi>n</mi><mn>2</mn></msub><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">A_1 + A_2 \sim W_p(n_1+n_2,\Sigma)</annotation></semantics></math></td><td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi>χ</mi><msub><mi>n</mi><mn>1</mn></msub><mn>2</mn></msubsup><mo>+</mo><msubsup><mi>χ</mi><msub><mi>n</mi><mn>2</mn></msub><mn>2</mn></msubsup><mo>∼</mo><msubsup><mi>χ</mi><mrow><msub><mi>n</mi><mn>1</mn></msub><mo>+</mo><msub><mi>n</mi><mn>2</mn></msub></mrow><mn>2</mn></msubsup></mrow><annotation encoding="application/x-tex">\chi^2_{n_1}+\chi^2_{n_2} \sim \chi^2_{n_1+n_2}</annotation></semantics></math></td></tr>
+        <tr><td>P-2: Transformation</td><td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>C</mi><mi>A</mi><mi>C</mi><mi>′</mi><mo>∼</mo><msub><mi>W</mi><mi>q</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>n</mi><mo>,</mo><mi>C</mi><mi>Σ</mi><mi>C</mi><mi>′</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">CAC&#39; \sim W_q(n, C\Sigma C&#39;)</annotation></semantics></math></td><td>Scaling <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>c</mi><mi>X</mi><mo>∼</mo><mi>N</mi><mrow><mo stretchy="true" form="prefix">(</mo><mn>0</mn><mo>,</mo><msup><mi>c</mi><mn>2</mn></msup><msup><mi>σ</mi><mn>2</mn></msup><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">cX \sim N(0,c^2\sigma^2)</annotation></semantics></math></td></tr>
+        <tr><td>P-3: Quadratic</td><td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>𝐚</mi><mi>′</mi><mi>A</mi><mi>𝐚</mi><mi>/</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>𝐚</mi><mi>′</mi><mi>Σ</mi><mi>𝐚</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>∼</mo><msubsup><mi>χ</mi><mi>n</mi><mn>2</mn></msubsup></mrow><annotation encoding="application/x-tex">\mathbf{a}&#39;A\mathbf{a}/(\mathbf{a}&#39;\Sigma\mathbf{a}) \sim \chi^2_n</annotation></semantics></math></td><td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>X</mi><mi>/</mi><msup><mi>σ</mi><mn>2</mn></msup><mo>∼</mo><msubsup><mi>χ</mi><mi>n</mi><mn>2</mn></msubsup></mrow><annotation encoding="application/x-tex">X/\sigma^2 \sim \chi^2_n</annotation></semantics></math></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<hr class="sep">
+
+<!-- ════════════════════════════════════════
+     PART III — MLE
+     ════════════════════════════════════════ -->
+
+<section id="sampling">
+  <div class="part-label">Part III · MLE from a Multivariate Normal</div>
+  <h2 class="section-heading">9. Sampling from a Multivariate Normal</h2>
+
+  <p class="lead">
+    We now turn to estimation. Suppose we observe a random sample from a multivariate normal population
+    with <em>unknown</em> mean and covariance — how do we estimate them?
+  </p>
+
+  <div class="box def">
+    <div class="box-head">Setup</div>
+    <p>
+      Let <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>X</mi><mn>1</mn></msub><mo>,</mo><msub><mi>X</mi><mn>2</mn></msub><mo>,</mo><mi>…</mi><mo>,</mo><msub><mi>X</mi><mi>n</mi></msub><mover><mo>∼</mo><mrow><mi>i</mi><mi>i</mi><mi>d</mi></mrow></mover><msub><mi>N</mi><mi>p</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>𝛍</mi><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">X_1, X_2, \ldots, X_n \overset{iid}{\sim} N_p(\boldsymbol{\mu}, \Sigma)</annotation></semantics></math>, where:
+    </p>
+    <ul>
+      <li><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>𝛍</mi><mo>=</mo><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>μ</mi><mn>1</mn></msub><mo>,</mo><msub><mi>μ</mi><mn>2</mn></msub><mo>,</mo><mi>…</mi><mo>,</mo><msub><mi>μ</mi><mi>p</mi></msub><mo stretchy="true" form="postfix">)</mo></mrow><mi>′</mi></mrow><annotation encoding="application/x-tex">\boldsymbol{\mu} = (\mu_1, \mu_2, \ldots, \mu_p)&#39;</annotation></semantics></math> is the <strong>population mean vector</strong> — unknown</li>
+      <li><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Σ</mi><annotation encoding="application/x-tex">\Sigma</annotation></semantics></math> is the <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>×</mo><mi>p</mi></mrow><annotation encoding="application/x-tex">p \times p</annotation></semantics></math> <strong>population covariance matrix</strong> — unknown</li>
+      <li>For <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>=</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">p = 2</annotation></semantics></math>: the data matrix has <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>n</mi><annotation encoding="application/x-tex">n</annotation></semantics></math> rows (individuals) and 2 columns (variables)</li>
+    </ul>
+  </div>
+
+  <div class="box rem">
+    <div class="box-head">MLE Core Idea</div>
+    <p>
+      <em>"We choose the parameter values that make the observed sample most likely."</em>
+      <br><br>
+      That is, given data <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">{</mo><msub><mi>X</mi><mi>i</mi></msub><mo stretchy="false" form="postfix">}</mo></mrow><annotation encoding="application/x-tex">\{X_i\}</annotation></semantics></math>, we maximize the likelihood <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>𝛍</mi><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><msubsup><mo>∏</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></msubsup><mi>f</mi><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>∣</mo><mi>𝛍</mi><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">L(\boldsymbol{\mu}, \Sigma) = \prod_{i=1}^n f(X_i \mid \boldsymbol{\mu}, \Sigma)</annotation></semantics></math>.
+    </p>
+  </div>
+</section>
+
+<!-- ─── Likelihood Setup ─── -->
+<section id="likelihood">
+  <h2 class="section-heading">10. The Likelihood Function</h2>
+
+  <p>The density of a single observation <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>X</mi><mi>i</mi></msub><mo>∼</mo><msub><mi>N</mi><mi>p</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>𝛍</mi><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">X_i \sim N_p(\boldsymbol{\mu}, \Sigma)</annotation></semantics></math> is:</p>
+
+  <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>f</mi><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>∣</mo><mi>𝛍</mi><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mfrac><mn>1</mn><mrow><msup><mrow><mo stretchy="true" form="prefix">(</mo><mn>2</mn><mi>π</mi><mo stretchy="true" form="postfix">)</mo></mrow><mrow><mi>p</mi><mi>/</mi><mn>2</mn></mrow></msup><msup><mrow><mo stretchy="true" form="prefix">|</mo><mi>Σ</mi><mo stretchy="true" form="postfix">|</mo></mrow><mrow><mn>1</mn><mi>/</mi><mn>2</mn></mrow></msup></mrow></mfrac><mo>exp</mo><mspace width="-0.167em"></mspace><mrow><mo stretchy="true" form="prefix">[</mo><mo>−</mo><mfrac displaystyle="false"><mn>1</mn><mn>2</mn></mfrac><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>′</mi><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo stretchy="true" form="postfix">]</mo></mrow></mrow><annotation encoding="application/x-tex">f(X_i \mid \boldsymbol{\mu}, \Sigma)
+    = \frac{1}{(2\pi)^{p/2}|\Sigma|^{1/2}} \exp\!\left[-\tfrac{1}{2}(X_i - \boldsymbol{\mu})&#39;\Sigma^{-1}(X_i - \boldsymbol{\mu})\right]</annotation></semantics></math>
+
+  <p>Since observations are <strong>independent</strong>, the joint likelihood is:</p>
+  <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>𝛍</mi><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><munderover><mo>∏</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><mi>f</mi><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>∣</mo><mi>𝛍</mi><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">L(\boldsymbol{\mu}, \Sigma) = \prod_{i=1}^{n} f(X_i \mid \boldsymbol{\mu}, \Sigma)</annotation></semantics></math>
+
+  <p>Taking the natural log (easier to differentiate, same maximizer):</p>
+
+  <div class="box key">
+    <div class="box-head">Log-Likelihood Function</div>
+    <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>ℓ</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>𝛍</mi><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mo>−</mo><mfrac><mrow><mi>n</mi><mi>p</mi></mrow><mn>2</mn></mfrac><mo>log</mo><mrow><mo stretchy="true" form="prefix">(</mo><mn>2</mn><mi>π</mi><mo stretchy="true" form="postfix">)</mo></mrow><mspace width="0.278em"></mspace><mo>−</mo><mspace width="0.278em"></mspace><mfrac><mi>n</mi><mn>2</mn></mfrac><mo>log</mo><mrow><mo stretchy="true" form="prefix">|</mo><mi>Σ</mi><mo stretchy="true" form="postfix">|</mo></mrow><mspace width="0.278em"></mspace><mo>−</mo><mspace width="0.278em"></mspace><mfrac><mn>1</mn><mn>2</mn></mfrac><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>′</mi><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">\ell(\boldsymbol{\mu}, \Sigma)
+      = -\frac{np}{2}\log(2\pi)
+      \;-\; \frac{n}{2}\log|\Sigma|
+      \;-\; \frac{1}{2}\sum_{i=1}^{n}(X_i - \boldsymbol{\mu})&#39;\Sigma^{-1}(X_i - \boldsymbol{\mu})</annotation></semantics></math>
+  </div>
+
+  <p>
+    To find the MLE, differentiate <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>ℓ</mo><annotation encoding="application/x-tex">\ell</annotation></semantics></math> with respect to <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>𝛍</mi><annotation encoding="application/x-tex">\boldsymbol{\mu}</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Σ</mi><annotation encoding="application/x-tex">\Sigma</annotation></semantics></math> separately,
+    and set each derivative equal to zero.
+  </p>
+</section>
+
+<!-- ─── MLE of mu ─── -->
+<section id="mle-mu">
+  <h2 class="section-heading">11. MLE of the Mean Vector <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi>𝛍</mi><mo accent="true">̂</mo></mover><annotation encoding="application/x-tex">\hat{\boldsymbol{\mu}}</annotation></semantics></math></h2>
+
+  <p>
+    We need <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac displaystyle="true"><mrow><mi>∂</mi><mo>ℓ</mo></mrow><mrow><mi>∂</mi><mi>𝛍</mi></mrow></mfrac><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\dfrac{\partial \ell}{\partial \boldsymbol{\mu}} = 0</annotation></semantics></math>. The only term in <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>ℓ</mo><annotation encoding="application/x-tex">\ell</annotation></semantics></math> involving <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>𝛍</mi><annotation encoding="application/x-tex">\boldsymbol{\mu}</annotation></semantics></math> is the quadratic sum.
+    Let us work through this carefully.
+  </p>
+
+  <h3 class="subsection" id="mle-mu-expand">Step A: Expand the Quadratic Term</h3>
+
+  <p>
+    For each <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>i</mi><annotation encoding="application/x-tex">i</annotation></semantics></math>, let <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>B</mi><mo>=</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup></mrow><annotation encoding="application/x-tex">B = \Sigma^{-1}</annotation></semantics></math> (a symmetric matrix, since <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Σ</mi><annotation encoding="application/x-tex">\Sigma</annotation></semantics></math> is symmetric and positive definite).
+    Define:
+    <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>Q</mi><mi>i</mi></msub><mo>=</mo><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>′</mi><mi>B</mi><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">Q_i = (X_i - \boldsymbol{\mu})&#39;B(X_i - \boldsymbol{\mu})</annotation></semantics></math>
+  </p>
+
+  <div class="derivation">
+    <div class="derivation-title">Expanding Q_i</div>
+    <div class="step">
+      <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>Q</mi><mi>i</mi></msub><mo>=</mo><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>′</mi><mi>B</mi><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">Q_i = (X_i - \boldsymbol{\mu})&#39;B(X_i - \boldsymbol{\mu})</annotation></semantics></math></div>
+      <div class="step-reason"><strong>Starting Expression</strong>Quadratic form in <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">(X_i - \boldsymbol{\mu})</annotation></semantics></math>. This is a scalar (1×1 matrix).</div>
+    </div>
+    <div class="step">
+      <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>=</mo><msub><mi>X</mi><mi>i</mi></msub><mi>′</mi><mi>B</mi><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><msub><mi>X</mi><mi>i</mi></msub><mi>′</mi><mi>B</mi><mi>𝛍</mi><mo>−</mo><mi>𝛍</mi><mi>′</mi><mi>B</mi><msub><mi>X</mi><mi>i</mi></msub><mo>+</mo><mi>𝛍</mi><mi>′</mi><mi>B</mi><mi>𝛍</mi></mrow><annotation encoding="application/x-tex">= X_i&#39;BX_i - X_i&#39;B\boldsymbol{\mu} - \boldsymbol{\mu}&#39;BX_i + \boldsymbol{\mu}&#39;B\boldsymbol{\mu}</annotation></semantics></math></div>
+      <div class="step-reason"><strong>FOIL / Expand</strong>Distribute the quadratic form. Each term is a scalar.</div>
+    </div>
+    <div class="step">
+      <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∵</mi><mspace width="0.278em"></mspace><mi>B</mi><mo>=</mo><mi>B</mi><mi>′</mi><mo>⇒</mo><msub><mi>X</mi><mi>i</mi></msub><mi>′</mi><mi>B</mi><mi>𝛍</mi><mo>=</mo><mi>𝛍</mi><mi>′</mi><mi>B</mi><msub><mi>X</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">\because\; B = B&#39; \Rightarrow X_i&#39;B\boldsymbol{\mu} = \boldsymbol{\mu}&#39;BX_i</annotation></semantics></math></div>
+      <div class="step-reason"><strong>Symmetry of B</strong>Since <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>B</mi><mo>=</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup></mrow><annotation encoding="application/x-tex">B = \Sigma^{-1}</annotation></semantics></math> is symmetric (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Σ</mi><mi>′</mi><mo>=</mo><mi>Σ</mi><mo>⇒</mo><mrow><mo stretchy="true" form="prefix">(</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mo stretchy="true" form="postfix">)</mo></mrow><mi>′</mi><mo>=</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\Sigma&#39; = \Sigma \Rightarrow (\Sigma^{-1})&#39; = \Sigma^{-1}</annotation></semantics></math>), and for any scalar <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>s</mi><annotation encoding="application/x-tex">s</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>s</mi><mo>=</mo><mi>s</mi><mi>′</mi></mrow><annotation encoding="application/x-tex">s = s&#39;</annotation></semantics></math>, we have <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>X</mi><mi>i</mi></msub><mi>′</mi><mi>B</mi><mi>𝛍</mi><mo>=</mo><mi>𝛍</mi><mi>′</mi><mi>B</mi><mi>′</mi><msub><mi>X</mi><mi>i</mi></msub><mo>=</mo><mi>𝛍</mi><mi>′</mi><mi>B</mi><msub><mi>X</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">X_i&#39;B\boldsymbol{\mu} = \boldsymbol{\mu}&#39;B&#39;X_i = \boldsymbol{\mu}&#39;BX_i</annotation></semantics></math>. The two middle terms are equal.</div>
+    </div>
+    <div class="step">
+      <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>Q</mi><mi>i</mi></msub><mo>=</mo><msub><mi>X</mi><mi>i</mi></msub><mi>′</mi><mi>B</mi><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mn>2</mn><mi>𝛍</mi><mi>′</mi><mi>B</mi><msub><mi>X</mi><mi>i</mi></msub><mo>+</mo><mi>𝛍</mi><mi>′</mi><mi>B</mi><mi>𝛍</mi></mrow><annotation encoding="application/x-tex">Q_i = X_i&#39;BX_i - 2\boldsymbol{\mu}&#39;BX_i + \boldsymbol{\mu}&#39;B\boldsymbol{\mu}</annotation></semantics></math></div>
+      <div class="step-reason"><strong>Simplified Form</strong>Merge the two middle terms. Now ready to differentiate w.r.t. <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>𝛍</mi><annotation encoding="application/x-tex">\boldsymbol{\mu}</annotation></semantics></math>.</div>
+    </div>
+  </div>
+
+  <h3 class="subsection" id="mle-mu-deriv">Step B: Differentiate and Solve</h3>
+
+  <p>We use two standard matrix calculus results (see Appendix):</p>
+  <ul style="font-size:0.88rem; line-height:1.9; padding-left:22px; margin-bottom:14px;">
+    <li><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac displaystyle="true"><mi>∂</mi><mrow><mi>∂</mi><mi>𝛍</mi></mrow></mfrac><mrow><mo stretchy="true" form="prefix">(</mo><mi>𝐚</mi><mi>′</mi><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mi>𝐚</mi></mrow><annotation encoding="application/x-tex">\dfrac{\partial}{\partial \boldsymbol{\mu}}(\mathbf{a}&#39;\boldsymbol{\mu}) = \mathbf{a}</annotation></semantics></math> — gradient of a linear form</li>
+    <li><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac displaystyle="true"><mi>∂</mi><mrow><mi>∂</mi><mi>𝛍</mi></mrow></mfrac><mrow><mo stretchy="true" form="prefix">(</mo><mi>𝛍</mi><mi>′</mi><mi>B</mi><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mn>2</mn><mi>B</mi><mi>𝛍</mi></mrow><annotation encoding="application/x-tex">\dfrac{\partial}{\partial \boldsymbol{\mu}}(\boldsymbol{\mu}&#39;B\boldsymbol{\mu}) = 2B\boldsymbol{\mu}</annotation></semantics></math> when <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>B</mi><annotation encoding="application/x-tex">B</annotation></semantics></math> is symmetric</li>
+  </ul>
+
+  <div class="derivation">
+    <div class="derivation-title">Differentiation w.r.t. μ</div>
+    <div class="step">
+      <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac displaystyle="true"><mrow><mi>∂</mi><msub><mi>Q</mi><mi>i</mi></msub></mrow><mrow><mi>∂</mi><mi>𝛍</mi></mrow></mfrac><mo>=</mo><mn>0</mn><mo>−</mo><mn>2</mn><mi>B</mi><msub><mi>X</mi><mi>i</mi></msub><mo>+</mo><mn>2</mn><mi>B</mi><mi>𝛍</mi></mrow><annotation encoding="application/x-tex">\dfrac{\partial Q_i}{\partial \boldsymbol{\mu}} = 0 - 2BX_i + 2B\boldsymbol{\mu}</annotation></semantics></math></div>
+      <div class="step-reason"><strong>Apply Rules</strong>First term <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>X</mi><mi>i</mi></msub><mi>′</mi><mi>B</mi><msub><mi>X</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">X_i&#39;BX_i</annotation></semantics></math> has no <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>𝛍</mi><annotation encoding="application/x-tex">\boldsymbol{\mu}</annotation></semantics></math>, gradient = 0. Second: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∂</mi><mrow><mo stretchy="true" form="prefix">(</mo><mo>−</mo><mn>2</mn><mi>𝛍</mi><mi>′</mi><mi>B</mi><msub><mi>X</mi><mi>i</mi></msub><mo stretchy="true" form="postfix">)</mo></mrow><mi>/</mi><mi>∂</mi><mi>𝛍</mi><mo>=</mo><mo>−</mo><mn>2</mn><mi>B</mi><msub><mi>X</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">\partial(-2\boldsymbol{\mu}&#39;BX_i)/\partial\boldsymbol{\mu} = -2BX_i</annotation></semantics></math>. Third: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∂</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>𝛍</mi><mi>′</mi><mi>B</mi><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>/</mi><mi>∂</mi><mi>𝛍</mi><mo>=</mo><mn>2</mn><mi>B</mi><mi>𝛍</mi></mrow><annotation encoding="application/x-tex">\partial(\boldsymbol{\mu}&#39;B\boldsymbol{\mu})/\partial\boldsymbol{\mu} = 2B\boldsymbol{\mu}</annotation></semantics></math>.</div>
+    </div>
+    <div class="step">
+      <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>=</mo><mo>−</mo><mn>2</mn><mi>B</mi><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mo>−</mo><mn>2</mn><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">= -2B(X_i - \boldsymbol{\mu}) = -2\Sigma^{-1}(X_i - \boldsymbol{\mu})</annotation></semantics></math></div>
+      <div class="step-reason"><strong>Simplify</strong>Factor out <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mn>2</mn><mi>B</mi></mrow><annotation encoding="application/x-tex">-2B</annotation></semantics></math> and substitute <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>B</mi><mo>=</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup></mrow><annotation encoding="application/x-tex">B = \Sigma^{-1}</annotation></semantics></math>.</div>
+    </div>
+    <div class="step">
+      <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac displaystyle="true"><mrow><mi>∂</mi><mo>ℓ</mo></mrow><mrow><mi>∂</mi><mi>𝛍</mi></mrow></mfrac><mo>=</mo><mo>−</mo><mfrac displaystyle="true"><mn>1</mn><mn>2</mn></mfrac><msubsup><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></msubsup><mfrac displaystyle="true"><mrow><mi>∂</mi><msub><mi>Q</mi><mi>i</mi></msub></mrow><mrow><mi>∂</mi><mi>𝛍</mi></mrow></mfrac></mrow><annotation encoding="application/x-tex">\dfrac{\partial \ell}{\partial \boldsymbol{\mu}} = -\dfrac{1}{2}\sum_{i=1}^n \dfrac{\partial Q_i}{\partial \boldsymbol{\mu}}</annotation></semantics></math></div>
+      <div class="step-reason"><strong>Sum over i</strong>The log-likelihood has <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><msub><mo>∑</mo><mi>i</mi></msub><msub><mi>Q</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">-\frac{1}{2}\sum_i Q_i</annotation></semantics></math>.</div>
+    </div>
+    <div class="step">
+      <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>=</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><msubsup><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></msubsup><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">= \Sigma^{-1}\sum_{i=1}^n (X_i - \boldsymbol{\mu})</annotation></semantics></math></div>
+      <div class="step-reason"><strong>Substitute and simplify</strong>The <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mfrac><mn>1</mn><mn>2</mn></mfrac></mrow><annotation encoding="application/x-tex">-\frac{1}{2}</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">-2</annotation></semantics></math> cancel: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mo>⋅</mo><mrow><mo stretchy="true" form="prefix">(</mo><mo>−</mo><mn>2</mn><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">-\frac{1}{2} \cdot (-2) = 1</annotation></semantics></math>.</div>
+    </div>
+    <div class="step">
+      <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><msubsup><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></msubsup><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mn>𝟎</mn></mrow><annotation encoding="application/x-tex">\Sigma^{-1}\sum_{i=1}^n (X_i - \boldsymbol{\mu}) = \mathbf{0}</annotation></semantics></math></div>
+      <div class="step-reason"><strong>Set = 0</strong>First-order condition for the maximum.</div>
+    </div>
+    <div class="step">
+      <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></msubsup><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mn>𝟎</mn></mrow><annotation encoding="application/x-tex">\sum_{i=1}^n (X_i - \boldsymbol{\mu}) = \mathbf{0}</annotation></semantics></math></div>
+      <div class="step-reason"><strong>Non-singularity</strong>Multiply on left by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Σ</mi><annotation encoding="application/x-tex">\Sigma</annotation></semantics></math> (non-singular). If <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mi>𝐯</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\Sigma^{-1}\mathbf{v} = 0</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><annotation encoding="application/x-tex">\Sigma^{-1}</annotation></semantics></math> is non-singular, then <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>𝐯</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\mathbf{v} = 0</annotation></semantics></math>.</div>
+    </div>
+    <div class="step">
+      <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></msubsup><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>n</mi><mi>𝛍</mi><mo>=</mo><mn>𝟎</mn></mrow><annotation encoding="application/x-tex">\sum_{i=1}^n X_i - n\boldsymbol{\mu} = \mathbf{0}</annotation></semantics></math></div>
+      <div class="step-reason"><strong>Expand</strong>Pull out the sum and the constant <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>𝛍</mi><annotation encoding="application/x-tex">\boldsymbol{\mu}</annotation></semantics></math>.</div>
+    </div>
+    <div class="step">
+      <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>∴</mo><mspace width="0.278em"></mspace><mover><mi>𝛍</mi><mo accent="true">̂</mo></mover><mo>=</mo><mfrac displaystyle="true"><mn>1</mn><mi>n</mi></mfrac><msubsup><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></msubsup><msub><mi>X</mi><mi>i</mi></msub><mo>=</mo><mover><mi>X</mi><mo accent="true">‾</mo></mover></mrow><annotation encoding="application/x-tex">\therefore\; \hat{\boldsymbol{\mu}} = \dfrac{1}{n}\sum_{i=1}^n X_i = \bar{X}</annotation></semantics></math></div>
+      <div class="step-reason"><strong>Solve</strong>The MLE of the mean vector is simply the sample mean vector.</div>
+    </div>
+  </div>
+
+  <div class="result-bar">
+    <div class="label">Result — MLE of Mean Vector</div>
+    <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover><mi>𝛍</mi><mo accent="true">̂</mo></mover><mtext mathvariant="normal">MLE</mtext></msub><mo>=</mo><mover><mi>X</mi><mo accent="true">‾</mo></mover><mo>=</mo><mfrac><mn>1</mn><mi>n</mi></mfrac><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><msub><mi>X</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">\hat{\boldsymbol{\mu}}_{\text{MLE}} = \bar{X} = \frac{1}{n}\sum_{i=1}^n X_i</annotation></semantics></math>
+    <div style="font-size:0.82rem; color:#A8C8F0; margin-top:8px;">
+      The MLE of the multivariate mean vector is the <strong>sample mean vector</strong>.
+      This is the multivariate analogue of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>μ</mi><mo accent="true">̂</mo></mover><mo>=</mo><mover><mi>x</mi><mo accent="true">‾</mo></mover></mrow><annotation encoding="application/x-tex">\hat{\mu} = \bar{x}</annotation></semantics></math> in the univariate case.
+    </div>
+  </div>
+</section>
+
+<!-- ─── MLE of Sigma ─── -->
+<section id="mle-sigma">
+  <h2 class="section-heading">12. MLE of the Covariance Matrix <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi>Σ</mi><mo accent="true">̂</mo></mover><annotation encoding="application/x-tex">\hat{\Sigma}</annotation></semantics></math></h2>
+
+  <p>
+    Now treat <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>𝛍</mi><annotation encoding="application/x-tex">\boldsymbol{\mu}</annotation></semantics></math> as fixed (plug in <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>𝛍</mi><mo accent="true">̂</mo></mover><mo>=</mo><mover><mi>X</mi><mo accent="true">‾</mo></mover></mrow><annotation encoding="application/x-tex">\hat{\boldsymbol{\mu}} = \bar{X}</annotation></semantics></math> later) and maximize <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>ℓ</mo><annotation encoding="application/x-tex">\ell</annotation></semantics></math> with respect to <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Σ</mi><annotation encoding="application/x-tex">\Sigma</annotation></semantics></math>.
+    The log-likelihood is:
+  </p>
+
+  <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>ℓ</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>𝛍</mi><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mtext mathvariant="normal">const</mtext><mo>−</mo><mfrac><mi>n</mi><mn>2</mn></mfrac><mo>log</mo><mrow><mo stretchy="true" form="prefix">|</mo><mi>Σ</mi><mo stretchy="true" form="postfix">|</mo></mrow><mo>−</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>′</mi><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">\ell(\boldsymbol{\mu}, \Sigma)
+    = \text{const}
+    - \frac{n}{2}\log|\Sigma|
+    - \frac{1}{2}\sum_{i=1}^n (X_i - \boldsymbol{\mu})&#39;\Sigma^{-1}(X_i - \boldsymbol{\mu})</annotation></semantics></math>
+
+  <h3 class="subsection" id="trace-trick">Step A: The Trace Trick (Key Simplification)</h3>
+
+  <p>
+    The quadratic sum <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mo>∑</mo><mi>i</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>′</mi><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">\sum_i (X_i-\boldsymbol{\mu})&#39;\Sigma^{-1}(X_i-\boldsymbol{\mu})</annotation></semantics></math> is difficult to differentiate
+    w.r.t. the matrix <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Σ</mi><annotation encoding="application/x-tex">\Sigma</annotation></semantics></math>. We use a beautiful trick: <strong>any scalar equals its own trace</strong>.
+  </p>
+
+  <div class="box def">
+    <div class="box-head">Lemma — Scalar as Trace</div>
+    <p>For any vectors <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>𝐱</mi><annotation encoding="application/x-tex">\mathbf{x}</annotation></semantics></math> and matrix <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>A</mi><annotation encoding="application/x-tex">A</annotation></semantics></math>:</p>
+    <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>𝐱</mi><mi>′</mi><mi>A</mi><mi>𝐱</mi><mo>=</mo><mtext mathvariant="normal">tr</mtext><mrow><mo stretchy="true" form="prefix">(</mo><mi>𝐱</mi><mi>′</mi><mi>A</mi><mi>𝐱</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mtext mathvariant="normal">tr</mtext><mrow><mo stretchy="true" form="prefix">(</mo><mi>A</mi><mi>𝐱</mi><mi>𝐱</mi><mi>′</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">\mathbf{x}&#39;A\mathbf{x} = \text{tr}(\mathbf{x}&#39;A\mathbf{x}) = \text{tr}(A\mathbf{x}\mathbf{x}&#39;)</annotation></semantics></math>
+    <p>The second equality uses the <strong>cyclic property of trace</strong>: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext mathvariant="normal">tr</mtext><mrow><mo stretchy="true" form="prefix">(</mo><mi>X</mi><mi>Y</mi><mi>Z</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mtext mathvariant="normal">tr</mtext><mrow><mo stretchy="true" form="prefix">(</mo><mi>Z</mi><mi>X</mi><mi>Y</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mtext mathvariant="normal">tr</mtext><mrow><mo stretchy="true" form="prefix">(</mo><mi>Y</mi><mi>Z</mi><mi>X</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">\text{tr}(XYZ) = \text{tr}(ZXY) = \text{tr}(YZX)</annotation></semantics></math>.</p>
+  </div>
+
+  <div class="derivation">
+    <div class="derivation-title">Simplifying the Quadratic Sum using Trace</div>
+    <div class="step">
+      <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>′</mi><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">(X_i-\boldsymbol{\mu})&#39;\Sigma^{-1}(X_i-\boldsymbol{\mu})</annotation></semantics></math></div>
+      <div class="step-reason"><strong>Scalar</strong>This product has dimension <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo>×</mo><mi>p</mi><mo stretchy="true" form="postfix">)</mo></mrow><mrow><mo stretchy="true" form="prefix">(</mo><mi>p</mi><mo>×</mo><mi>p</mi><mo stretchy="true" form="postfix">)</mo></mrow><mrow><mo stretchy="true" form="prefix">(</mo><mi>p</mi><mo>×</mo><mn>1</mn><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mn>1</mn><mo>×</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">(1\times p)(p\times p)(p\times 1) = 1\times 1</annotation></semantics></math>. It's a scalar.</div>
+    </div>
+    <div class="step">
+      <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>=</mo><mtext mathvariant="normal">tr</mtext><mspace width="-0.167em"></mspace><mrow><mo stretchy="true" form="prefix">[</mo><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>′</mi><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo stretchy="true" form="postfix">]</mo></mrow></mrow><annotation encoding="application/x-tex">= \text{tr}\!\left[(X_i-\boldsymbol{\mu})&#39;\Sigma^{-1}(X_i-\boldsymbol{\mu})\right]</annotation></semantics></math></div>
+      <div class="step-reason"><strong>Scalar = its trace</strong>For any scalar <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>s</mi><annotation encoding="application/x-tex">s</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>s</mi><mo>=</mo><mtext mathvariant="normal">tr</mtext><mrow><mo stretchy="true" form="prefix">(</mo><mi>s</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">s = \text{tr}(s)</annotation></semantics></math>.</div>
+    </div>
+    <div class="step">
+      <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>=</mo><mtext mathvariant="normal">tr</mtext><mspace width="-0.167em"></mspace><mrow><mo stretchy="true" form="prefix">[</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>′</mi><mo stretchy="true" form="postfix">]</mo></mrow></mrow><annotation encoding="application/x-tex">= \text{tr}\!\left[\Sigma^{-1}(X_i-\boldsymbol{\mu})(X_i-\boldsymbol{\mu})&#39;\right]</annotation></semantics></math></div>
+      <div class="step-reason"><strong>Cyclic property</strong><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext mathvariant="normal">tr</mtext><mrow><mo stretchy="true" form="prefix">(</mo><mi>A</mi><mi>B</mi><mi>C</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mtext mathvariant="normal">tr</mtext><mrow><mo stretchy="true" form="prefix">(</mo><mi>C</mi><mi>A</mi><mi>B</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">\text{tr}(ABC) = \text{tr}(CAB)</annotation></semantics></math>. Here <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mo>=</mo><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>′</mi></mrow><annotation encoding="application/x-tex">A = (X_i-\boldsymbol{\mu})&#39;</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>B</mi><mo>=</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup></mrow><annotation encoding="application/x-tex">B = \Sigma^{-1}</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>C</mi><mo>=</mo><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">C = (X_i-\boldsymbol{\mu})</annotation></semantics></math>. Cycle: move <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>C</mi><annotation encoding="application/x-tex">C</annotation></semantics></math> to the front.</div>
+    </div>
+    <div class="step">
+      <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mo>∑</mo><mi>i</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>′</mi><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mtext mathvariant="normal">tr</mtext><mrow><mo stretchy="true" form="prefix">(</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mi>A</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">\sum_i (X_i-\boldsymbol{\mu})&#39;\Sigma^{-1}(X_i-\boldsymbol{\mu}) = \text{tr}(\Sigma^{-1}A)</annotation></semantics></math></div>
+      <div class="step-reason"><strong>Sum over i</strong>Define <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mo>=</mo><msubsup><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></msubsup><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>′</mi></mrow><annotation encoding="application/x-tex">A = \sum_{i=1}^n (X_i-\boldsymbol{\mu})(X_i-\boldsymbol{\mu})&#39;</annotation></semantics></math>. By linearity of trace: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mo>∑</mo><mi>i</mi></msub><mtext mathvariant="normal">tr</mtext><mrow><mo stretchy="true" form="prefix">[</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>′</mi><mo stretchy="true" form="postfix">]</mo></mrow><mo>=</mo><mtext mathvariant="normal">tr</mtext><mrow><mo stretchy="true" form="prefix">(</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mi>A</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">\sum_i \text{tr}[\Sigma^{-1}(X_i-\boldsymbol{\mu})(X_i-\boldsymbol{\mu})&#39;] = \text{tr}(\Sigma^{-1}A)</annotation></semantics></math>.</div>
+    </div>
+  </div>
+
+  <div class="box key">
+    <div class="box-head">Simplified Log-Likelihood (for optimization over Σ)</div>
+    <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>ℓ</mo><mo>=</mo><mtext mathvariant="normal">const</mtext><mspace width="0.278em"></mspace><mo>−</mo><mspace width="0.278em"></mspace><mfrac><mi>n</mi><mn>2</mn></mfrac><mo>log</mo><mrow><mo stretchy="true" form="prefix">|</mo><mi>Σ</mi><mo stretchy="true" form="postfix">|</mo></mrow><mspace width="0.278em"></mspace><mo>−</mo><mspace width="0.278em"></mspace><mfrac><mn>1</mn><mn>2</mn></mfrac><mspace width="0.167em"></mspace><mtext mathvariant="normal">tr</mtext><mrow><mo stretchy="true" form="prefix">(</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mi>A</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">\ell = \text{const} \;-\; \frac{n}{2}\log|\Sigma| \;-\; \frac{1}{2}\,\text{tr}(\Sigma^{-1}A)</annotation></semantics></math>
+    where <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mo>=</mo><msubsup><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></msubsup><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>′</mi></mrow><annotation encoding="application/x-tex">A = \displaystyle\sum_{i=1}^n (X_i - \boldsymbol{\mu})(X_i - \boldsymbol{\mu})&#39;</annotation></semantics></math>.
+  </div>
+
+  <h3 class="subsection" id="sigma-deriv">Step B: Differentiate w.r.t. Σ</h3>
+
+  <p>
+    We need two matrix derivative results (derived in the Appendix):
+  </p>
+
+  <div class="info-grid">
+    <div class="info-card">
+      <div class="ic-label">Result ①</div>
+      <div class="ic-content"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac displaystyle="true"><mi>∂</mi><mrow><mi>∂</mi><mi>Σ</mi></mrow></mfrac><mo>log</mo><mrow><mo stretchy="true" form="prefix">|</mo><mi>Σ</mi><mo stretchy="true" form="postfix">|</mo></mrow><mo>=</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\dfrac{\partial}{\partial\Sigma}\log|\Sigma| = \Sigma^{-1}</annotation></semantics></math><br><br>
+      (follows from Jacobi's formula and the definition of the matrix inverse)</div>
+    </div>
+    <div class="info-card">
+      <div class="ic-label">Result ②</div>
+      <div class="ic-content"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac displaystyle="true"><mi>∂</mi><mrow><mi>∂</mi><mi>Σ</mi></mrow></mfrac><mspace width="0.167em"></mspace><mtext mathvariant="normal">tr</mtext><mrow><mo stretchy="true" form="prefix">(</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mi>A</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mo>−</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mi>A</mi><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\dfrac{\partial}{\partial\Sigma}\,\text{tr}(\Sigma^{-1}A) = -\Sigma^{-1}A\Sigma^{-1}</annotation></semantics></math><br><br>
+      (follows from the differential <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mrow><mo stretchy="true" form="prefix">(</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mo>−</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mrow><mo stretchy="true" form="prefix">(</mo><mi>d</mi><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup></mrow><annotation encoding="application/x-tex">d(\Sigma^{-1}) = -\Sigma^{-1}(d\Sigma)\Sigma^{-1}</annotation></semantics></math>)</div>
+    </div>
+  </div>
+
+  <div class="derivation">
+    <div class="derivation-title">Differentiating ℓ w.r.t. Σ</div>
+    <div class="step">
+      <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac displaystyle="true"><mrow><mi>∂</mi><mo>ℓ</mo></mrow><mrow><mi>∂</mi><mi>Σ</mi></mrow></mfrac><mo>=</mo><mo>−</mo><mfrac displaystyle="true"><mi>n</mi><mn>2</mn></mfrac><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mo>−</mo><mfrac displaystyle="true"><mn>1</mn><mn>2</mn></mfrac><mspace width="-0.167em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mo>−</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mi>A</mi><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">\dfrac{\partial \ell}{\partial \Sigma} = -\dfrac{n}{2}\Sigma^{-1} - \dfrac{1}{2}\!\left(-\Sigma^{-1}A\Sigma^{-1}\right)</annotation></semantics></math></div>
+      <div class="step-reason"><strong>Apply Results ① and ②</strong>Differentiate term by term. The <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mfrac><mn>1</mn><mn>2</mn></mfrac></mrow><annotation encoding="application/x-tex">-\frac{1}{2}</annotation></semantics></math> multiplies Result ②, and the negative from Result ② cancels.</div>
+    </div>
+    <div class="step">
+      <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>=</mo><mo>−</mo><mfrac displaystyle="true"><mi>n</mi><mn>2</mn></mfrac><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mo>+</mo><mfrac displaystyle="true"><mn>1</mn><mn>2</mn></mfrac><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mi>A</mi><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup></mrow><annotation encoding="application/x-tex">= -\dfrac{n}{2}\Sigma^{-1} + \dfrac{1}{2}\Sigma^{-1}A\Sigma^{-1}</annotation></semantics></math></div>
+      <div class="step-reason"><strong>Simplify signs</strong>The two negatives <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mo>×</mo><mrow><mo stretchy="true" form="prefix">(</mo><mo>−</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mi>A</mi><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">-\frac{1}{2} \times (-\Sigma^{-1}A\Sigma^{-1})</annotation></semantics></math> become positive.</div>
+    </div>
+    <div class="step">
+      <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mfrac displaystyle="true"><mi>n</mi><mn>2</mn></mfrac><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mo>+</mo><mfrac displaystyle="true"><mn>1</mn><mn>2</mn></mfrac><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mi>A</mi><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">-\dfrac{n}{2}\Sigma^{-1} + \dfrac{1}{2}\Sigma^{-1}A\Sigma^{-1} = 0</annotation></semantics></math></div>
+      <div class="step-reason"><strong>Set = 0</strong>First-order condition. Multiply through by 2:</div>
+    </div>
+    <div class="step">
+      <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mi>n</mi><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mo>+</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mi>A</mi><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">-n\Sigma^{-1} + \Sigma^{-1}A\Sigma^{-1} = 0</annotation></semantics></math></div>
+      <div class="step-reason"><strong>Multiply by 2</strong>Clear the fraction.</div>
+    </div>
+    <div class="step">
+      <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mi>A</mi><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mo>=</mo><mi>n</mi><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\Sigma^{-1}A\Sigma^{-1} = n\Sigma^{-1}</annotation></semantics></math></div>
+      <div class="step-reason"><strong>Rearrange</strong>Move the first term to the right side.</div>
+    </div>
+    <div class="step">
+      <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mo>=</mo><mi>n</mi><mi>I</mi></mrow><annotation encoding="application/x-tex">A\Sigma^{-1} = nI</annotation></semantics></math></div>
+      <div class="step-reason"><strong>Multiply left by Σ</strong><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Σ</mi><mo>⋅</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mi>A</mi><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mo>=</mo><mi>Σ</mi><mo>⋅</mo><mi>n</mi><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\Sigma \cdot \Sigma^{-1}A\Sigma^{-1} = \Sigma \cdot n\Sigma^{-1}</annotation></semantics></math> gives <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mo>=</mo><mi>n</mi><mi>I</mi></mrow><annotation encoding="application/x-tex">A\Sigma^{-1} = nI</annotation></semantics></math>.</div>
+    </div>
+    <div class="step">
+      <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mo>=</mo><mi>n</mi><mi>Σ</mi></mrow><annotation encoding="application/x-tex">A = n\Sigma</annotation></semantics></math></div>
+      <div class="step-reason"><strong>Multiply right by Σ</strong><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mo>⋅</mo><mi>Σ</mi><mo>=</mo><mi>n</mi><mi>I</mi><mo>⋅</mo><mi>Σ</mi></mrow><annotation encoding="application/x-tex">A\Sigma^{-1} \cdot \Sigma = nI \cdot \Sigma</annotation></semantics></math> gives <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mo>=</mo><mi>n</mi><mi>Σ</mi></mrow><annotation encoding="application/x-tex">A = n\Sigma</annotation></semantics></math>.</div>
+    </div>
+    <div class="step">
+      <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>Σ</mi><mo accent="true">̂</mo></mover><mo>=</mo><mfrac displaystyle="true"><mi>A</mi><mi>n</mi></mfrac></mrow><annotation encoding="application/x-tex">\hat{\Sigma} = \dfrac{A}{n}</annotation></semantics></math></div>
+      <div class="step-reason"><strong>Solve for Σ</strong>Divide both sides by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>n</mi><annotation encoding="application/x-tex">n</annotation></semantics></math>.</div>
+    </div>
+  </div>
+
+  <p>Now substitute back <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mo>=</mo><msubsup><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></msubsup><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>′</mi></mrow><annotation encoding="application/x-tex">A = \sum_{i=1}^n (X_i - \boldsymbol{\mu})(X_i - \boldsymbol{\mu})&#39;</annotation></semantics></math> and use <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>𝛍</mi><mo accent="true">̂</mo></mover><mo>=</mo><mover><mi>X</mi><mo accent="true">‾</mo></mover></mrow><annotation encoding="application/x-tex">\hat{\boldsymbol{\mu}} = \bar{X}</annotation></semantics></math>:</p>
+
+  <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mo>=</mo><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mi>𝛍</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>′</mi><mspace width="0.278em"></mspace><msub><mo minsize="1.8" maxsize="1.8" stretchy="false" form="prefix">|</mo><mrow><mi>𝛍</mi><mo>=</mo><mover><mi>X</mi><mo accent="true">‾</mo></mover></mrow></msub><mo>=</mo><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mover><mi>X</mi><mo accent="true">‾</mo></mover><mo stretchy="true" form="postfix">)</mo></mrow><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mover><mi>X</mi><mo accent="true">‾</mo></mover><mo stretchy="true" form="postfix">)</mo></mrow><mi>′</mi></mrow><annotation encoding="application/x-tex">A = \sum_{i=1}^{n}(X_i - \boldsymbol{\mu})(X_i - \boldsymbol{\mu})&#39; \;\Big|_{\boldsymbol{\mu}=\bar{X}}
+    = \sum_{i=1}^{n}(X_i - \bar{X})(X_i - \bar{X})&#39;</annotation></semantics></math>
+
+  <div class="result-bar">
+    <div class="label">Result — MLE of Covariance Matrix</div>
+    <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover><mi>Σ</mi><mo accent="true">̂</mo></mover><mtext mathvariant="normal">MLE</mtext></msub><mo>=</mo><mfrac><mn>1</mn><mi>n</mi></mfrac><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mover><mi>X</mi><mo accent="true">‾</mo></mover><mo stretchy="true" form="postfix">)</mo></mrow><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mover><mi>X</mi><mo accent="true">‾</mo></mover><mo stretchy="true" form="postfix">)</mo></mrow><mi>′</mi></mrow><annotation encoding="application/x-tex">\hat{\Sigma}_{\text{MLE}} = \frac{1}{n}\sum_{i=1}^n (X_i - \bar{X})(X_i - \bar{X})&#39;</annotation></semantics></math>
+    <div style="font-size:0.82rem; color:#A8C8F0; margin-top:8px;">
+      Or equivalently, in terms of the unbiased sample covariance matrix <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>S</mi><mo>=</mo><mfrac><mn>1</mn><mrow><mi>n</mi><mo>−</mo><mn>1</mn></mrow></mfrac><mo>∑</mo><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mover><mi>X</mi><mo accent="true">‾</mo></mover><mo stretchy="true" form="postfix">)</mo></mrow><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mover><mi>X</mi><mo accent="true">‾</mo></mover><mo stretchy="true" form="postfix">)</mo></mrow><mi>′</mi></mrow><annotation encoding="application/x-tex">S = \frac{1}{n-1}\sum(X_i-\bar{X})(X_i-\bar{X})&#39;</annotation></semantics></math>:
+    </div>
+    <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover><mi>Σ</mi><mo accent="true">̂</mo></mover><mtext mathvariant="normal">MLE</mtext></msub><mo>=</mo><mfrac><mrow><mo stretchy="true" form="prefix">(</mo><mi>n</mi><mo>−</mo><mn>1</mn><mo stretchy="true" form="postfix">)</mo></mrow><mi>n</mi></mfrac><mi>S</mi></mrow><annotation encoding="application/x-tex">\hat{\Sigma}_{\text{MLE}} = \frac{(n-1)}{n} S</annotation></semantics></math>
+  </div>
+</section>
+
+<!-- ─── Summary ─── -->
+<section id="summary">
+  <h2 class="section-heading">13. Final Results — Summary</h2>
+
+  <div class="box key">
+    <div class="box-head">Complete MLE Results</div>
+    <table class="compare-table" style="margin:6px 0 0;">
+      <thead><tr><th>Parameter</th><th>MLE Estimator</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Mean <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>𝛍</mi><annotation encoding="application/x-tex">\boldsymbol{\mu}</annotation></semantics></math></td>
+          <td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>𝛍</mi><mo accent="true">̂</mo></mover><mo>=</mo><mover><mi>X</mi><mo accent="true">‾</mo></mover></mrow><annotation encoding="application/x-tex">\hat{\boldsymbol{\mu}} = \bar{X}</annotation></semantics></math></td>
+          <td>Unbiased, same form as univariate</td>
+        </tr>
+        <tr>
+          <td>Covariance <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Σ</mi><annotation encoding="application/x-tex">\Sigma</annotation></semantics></math></td>
+          <td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>Σ</mi><mo accent="true">̂</mo></mover><mo>=</mo><mfrac><mn>1</mn><mi>n</mi></mfrac><mo>∑</mo><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mover><mi>X</mi><mo accent="true">‾</mo></mover><mo stretchy="true" form="postfix">)</mo></mrow><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mover><mi>X</mi><mo accent="true">‾</mo></mover><mo stretchy="true" form="postfix">)</mo></mrow><mi>′</mi></mrow><annotation encoding="application/x-tex">\hat{\Sigma} = \frac{1}{n}\sum(X_i-\bar{X})(X_i-\bar{X})&#39;</annotation></semantics></math></td>
+          <td><strong>Biased</strong> — divides by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>n</mi><annotation encoding="application/x-tex">n</annotation></semantics></math>, not <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mo>−</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">n-1</annotation></semantics></math></td>
+        </tr>
+        <tr>
+          <td>Unbiased Cov.</td>
+          <td><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>S</mi><mo>=</mo><mfrac><mn>1</mn><mrow><mi>n</mi><mo>−</mo><mn>1</mn></mrow></mfrac><mo>∑</mo><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mover><mi>X</mi><mo accent="true">‾</mo></mover><mo stretchy="true" form="postfix">)</mo></mrow><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mover><mi>X</mi><mo accent="true">‾</mo></mover><mo stretchy="true" form="postfix">)</mo></mrow><mi>′</mi></mrow><annotation encoding="application/x-tex">S = \frac{1}{n-1}\sum(X_i-\bar{X})(X_i-\bar{X})&#39;</annotation></semantics></math></td>
+          <td>Preferred in practice; <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mo stretchy="true" form="prefix">(</mo><mi>n</mi><mo>−</mo><mn>1</mn><mo stretchy="true" form="postfix">)</mo></mrow><mi>S</mi><mo>∼</mo><msub><mi>W</mi><mi>p</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>n</mi><mo>−</mo><mn>1</mn><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">(n-1)S \sim W_p(n-1,\Sigma)</annotation></semantics></math></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="box rem">
+    <div class="box-head">Important: MLE of Σ is Biased</div>
+    <p>
+      The MLE <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi>Σ</mi><mo accent="true">̂</mo></mover><annotation encoding="application/x-tex">\hat{\Sigma}</annotation></semantics></math> divides by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>n</mi><annotation encoding="application/x-tex">n</annotation></semantics></math>, while the unbiased estimator <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>S</mi><annotation encoding="application/x-tex">S</annotation></semantics></math> divides by <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><mo>−</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">n-1</annotation></semantics></math>.
+      In the univariate case, the analogous situation is that <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mover><mi>σ</mi><mo accent="true">̂</mo></mover><mtext mathvariant="normal">MLE</mtext><mn>2</mn></msubsup><mo>=</mo><mfrac><mn>1</mn><mi>n</mi></mfrac><mo>∑</mo><msup><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>x</mi><mi>i</mi></msub><mo>−</mo><mover><mi>x</mi><mo accent="true">‾</mo></mover><mo stretchy="true" form="postfix">)</mo></mrow><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">\hat{\sigma}^2_{\text{MLE}} = \frac{1}{n}\sum(x_i-\bar{x})^2</annotation></semantics></math> is biased,
+      while <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>s</mi><mn>2</mn></msup><mo>=</mo><mfrac><mn>1</mn><mrow><mi>n</mi><mo>−</mo><mn>1</mn></mrow></mfrac><mo>∑</mo><msup><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>x</mi><mi>i</mi></msub><mo>−</mo><mover><mi>x</mi><mo accent="true">‾</mo></mover><mo stretchy="true" form="postfix">)</mo></mrow><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">s^2 = \frac{1}{n-1}\sum(x_i-\bar{x})^2</annotation></semantics></math> is unbiased.
+      In practice, <strong><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>S</mi><annotation encoding="application/x-tex">S</annotation></semantics></math> is preferred</strong> because it is unbiased.
+    </p>
+    <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover><mi>Σ</mi><mo accent="true">̂</mo></mover><mtext mathvariant="normal">MLE</mtext></msub><mo>=</mo><mfrac><mrow><mi>n</mi><mo>−</mo><mn>1</mn></mrow><mi>n</mi></mfrac><mi>S</mi><mover><mo>→</mo><mrow><mi>n</mi><mo>→</mo><mi>∞</mi></mrow></mover><mi>S</mi></mrow><annotation encoding="application/x-tex">\hat{\Sigma}_{\text{MLE}} = \frac{n-1}{n} S \xrightarrow{n\to\infty} S</annotation></semantics></math>
+  </div>
+</section>
+
+<hr class="sep">
+
+<!-- ════════════════════════════════════════
+     APPENDIX — MATRIX CALCULUS
+     ════════════════════════════════════════ -->
+
+<section id="matrix-calc">
+  <div class="part-label">Appendix</div>
+  <h2 class="section-heading">A. Matrix Calculus — Key Results</h2>
+
+  <h3 class="subsection">A.1 — Derivative of log|Σ|</h3>
+
+  <p>
+    We need <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac displaystyle="true"><mi>∂</mi><mrow><mi>∂</mi><mi>Σ</mi></mrow></mfrac><mo>log</mo><mrow><mo stretchy="true" form="prefix">|</mo><mi>Σ</mi><mo stretchy="true" form="postfix">|</mo></mrow></mrow><annotation encoding="application/x-tex">\dfrac{\partial}{\partial\Sigma}\log|\Sigma|</annotation></semantics></math>. Using the chain rule:
+  </p>
+
+  <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mi>∂</mi><mrow><mi>∂</mi><mi>Σ</mi></mrow></mfrac><mo>log</mo><mrow><mo stretchy="true" form="prefix">|</mo><mi>Σ</mi><mo stretchy="true" form="postfix">|</mo></mrow><mo>=</mo><mfrac><mn>1</mn><mrow><mo stretchy="true" form="prefix">|</mo><mi>Σ</mi><mo stretchy="true" form="postfix">|</mo></mrow></mfrac><mo>⋅</mo><mfrac><mrow><mi>∂</mi><mrow><mo stretchy="true" form="prefix">|</mo><mi>Σ</mi><mo stretchy="true" form="postfix">|</mo></mrow></mrow><mrow><mi>∂</mi><mi>Σ</mi></mrow></mfrac></mrow><annotation encoding="application/x-tex">\frac{\partial}{\partial\Sigma}\log|\Sigma| = \frac{1}{|\Sigma|} \cdot \frac{\partial|\Sigma|}{\partial\Sigma}</annotation></semantics></math>
+
+  <div class="derivation">
+    <div class="derivation-title">Derivation via Jacobi's Formula</div>
+    <div class="step">
+      <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac displaystyle="true"><mrow><mi>∂</mi><mrow><mo stretchy="true" form="prefix">|</mo><mi>Σ</mi><mo stretchy="true" form="postfix">|</mo></mrow></mrow><mrow><mi>∂</mi><mi>Σ</mi></mrow></mfrac><mo>=</mo><mtext mathvariant="normal">adj</mtext><msup><mrow><mo stretchy="true" form="prefix">(</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>⊤</mi></msup></mrow><annotation encoding="application/x-tex">\dfrac{\partial|\Sigma|}{\partial\Sigma} = \text{adj}(\Sigma)^\top</annotation></semantics></math></div>
+      <div class="step-reason"><strong>Jacobi's Formula</strong>The derivative of the determinant of a matrix w.r.t. the matrix is the transpose of its adjugate (classical adjoint).</div>
+    </div>
+    <div class="step">
+      <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>=</mo><mtext mathvariant="normal">adj</mtext><mrow><mo stretchy="true" form="prefix">(</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow><mspace width="1.0em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mi>∵</mi><mi>Σ</mi><mrow><mspace width="0.333em"></mspace><mtext mathvariant="normal"> is symmetric</mtext></mrow><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">= \text{adj}(\Sigma) \quad (\because \Sigma \text{ is symmetric})</annotation></semantics></math></div>
+      <div class="step-reason"><strong>Symmetry</strong>For a symmetric matrix, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext mathvariant="normal">adj</mtext><msup><mrow><mo stretchy="true" form="prefix">(</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>⊤</mi></msup><mo>=</mo><mtext mathvariant="normal">adj</mtext><mrow><mo stretchy="true" form="prefix">(</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">\text{adj}(\Sigma)^\top = \text{adj}(\Sigma)</annotation></semantics></math>.</div>
+    </div>
+    <div class="step">
+      <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mo>=</mo><mfrac displaystyle="true"><mrow><mtext mathvariant="normal">adj</mtext><mrow><mo stretchy="true" form="prefix">(</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><mrow><mo stretchy="true" form="prefix">|</mo><mi>Σ</mi><mo stretchy="true" form="postfix">|</mo></mrow></mfrac></mrow><annotation encoding="application/x-tex">\Sigma^{-1} = \dfrac{\text{adj}(\Sigma)}{|\Sigma|}</annotation></semantics></math></div>
+      <div class="step-reason"><strong>Definition of inverse</strong>By the standard formula: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>A</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mo>=</mo><mtext mathvariant="normal">adj</mtext><mrow><mo stretchy="true" form="prefix">(</mo><mi>A</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>/</mi><mrow><mo stretchy="true" form="prefix">|</mo><mi>A</mi><mo stretchy="true" form="postfix">|</mo></mrow></mrow><annotation encoding="application/x-tex">A^{-1} = \text{adj}(A)/|A|</annotation></semantics></math>.</div>
+    </div>
+    <div class="step">
+      <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>∴</mo><mfrac displaystyle="true"><mi>∂</mi><mrow><mi>∂</mi><mi>Σ</mi></mrow></mfrac><mo>log</mo><mrow><mo stretchy="true" form="prefix">|</mo><mi>Σ</mi><mo stretchy="true" form="postfix">|</mo></mrow><mo>=</mo><mfrac displaystyle="true"><mn>1</mn><mrow><mo stretchy="true" form="prefix">|</mo><mi>Σ</mi><mo stretchy="true" form="postfix">|</mo></mrow></mfrac><mo>⋅</mo><mtext mathvariant="normal">adj</mtext><mrow><mo stretchy="true" form="prefix">(</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\therefore \dfrac{\partial}{\partial\Sigma}\log|\Sigma| = \dfrac{1}{|\Sigma|}\cdot\text{adj}(\Sigma) = \Sigma^{-1}</annotation></semantics></math></div>
+      <div class="step-reason"><strong>Combine</strong>Substitute: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mn>1</mn><mrow><mo stretchy="true" form="prefix">|</mo><mi>Σ</mi><mo stretchy="true" form="postfix">|</mo></mrow></mfrac><mo>⋅</mo><mtext mathvariant="normal">adj</mtext><mrow><mo stretchy="true" form="prefix">(</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\frac{1}{|\Sigma|}\cdot\text{adj}(\Sigma) = \Sigma^{-1}</annotation></semantics></math>.</div>
+    </div>
+  </div>
+
+  <h3 class="subsection">A.2 — Derivative of tr(Σ⁻¹A)</h3>
+
+  <p>
+    We want to show <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac displaystyle="true"><mi>∂</mi><mrow><mi>∂</mi><mi>Σ</mi></mrow></mfrac><mspace width="0.167em"></mspace><mtext mathvariant="normal">tr</mtext><mrow><mo stretchy="true" form="prefix">(</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mi>A</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mo>−</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mi>A</mi><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\dfrac{\partial}{\partial\Sigma}\,\text{tr}(\Sigma^{-1}A) = -\Sigma^{-1}A\Sigma^{-1}</annotation></semantics></math>.
+  </p>
+
+  <div class="derivation">
+    <div class="derivation-title">Derivation via Matrix Differentials</div>
+    <div class="step">
+      <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mrow><mo stretchy="true" form="prefix">(</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mo>−</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mrow><mo stretchy="true" form="prefix">(</mo><mi>d</mi><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup></mrow><annotation encoding="application/x-tex">d(\Sigma^{-1}) = -\Sigma^{-1}(d\Sigma)\Sigma^{-1}</annotation></semantics></math></div>
+      <div class="step-reason"><strong>Differential of inverse</strong>Standard result from matrix calculus. Differentiate <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Σ</mi><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mo>=</mo><mi>I</mi></mrow><annotation encoding="application/x-tex">\Sigma\Sigma^{-1}=I</annotation></semantics></math>: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mo stretchy="true" form="prefix">(</mo><mi>d</mi><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mo>+</mo><mi>Σ</mi><mspace width="0.167em"></mspace><mi>d</mi><mrow><mo stretchy="true" form="prefix">(</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">(d\Sigma)\Sigma^{-1} + \Sigma\,d(\Sigma^{-1}) = 0</annotation></semantics></math>, so <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mrow><mo stretchy="true" form="prefix">(</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mo>−</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mrow><mo stretchy="true" form="prefix">(</mo><mi>d</mi><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup></mrow><annotation encoding="application/x-tex">d(\Sigma^{-1}) = -\Sigma^{-1}(d\Sigma)\Sigma^{-1}</annotation></semantics></math>.</div>
+    </div>
+    <div class="step">
+      <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mrow><mo stretchy="true" form="prefix">[</mo><mtext mathvariant="normal">tr</mtext><mrow><mo stretchy="true" form="prefix">(</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mi>A</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo stretchy="true" form="postfix">]</mo></mrow><mo>=</mo><mtext mathvariant="normal">tr</mtext><mrow><mo stretchy="true" form="prefix">[</mo><mi>d</mi><mrow><mo stretchy="true" form="prefix">(</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mo stretchy="true" form="postfix">)</mo></mrow><mo>⋅</mo><mi>A</mi><mo stretchy="true" form="postfix">]</mo></mrow></mrow><annotation encoding="application/x-tex">d[\text{tr}(\Sigma^{-1}A)] = \text{tr}[d(\Sigma^{-1})\cdot A]</annotation></semantics></math></div>
+      <div class="step-reason"><strong>Linearity of trace & differential</strong><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>A</mi><annotation encoding="application/x-tex">A</annotation></semantics></math> is fixed, so the differential passes through the trace.</div>
+    </div>
+    <div class="step">
+      <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>=</mo><mtext mathvariant="normal">tr</mtext><mrow><mo stretchy="true" form="prefix">[</mo><mo>−</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mrow><mo stretchy="true" form="prefix">(</mo><mi>d</mi><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mi>A</mi><mo stretchy="true" form="postfix">]</mo></mrow></mrow><annotation encoding="application/x-tex">= \text{tr}[-\Sigma^{-1}(d\Sigma)\Sigma^{-1}A]</annotation></semantics></math></div>
+      <div class="step-reason"><strong>Substitute</strong>Replace <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mrow><mo stretchy="true" form="prefix">(</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">d(\Sigma^{-1})</annotation></semantics></math> with the result from step 1.</div>
+    </div>
+    <div class="step">
+      <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>=</mo><mtext mathvariant="normal">tr</mtext><mrow><mo stretchy="true" form="prefix">[</mo><mo>−</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mi>A</mi><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mspace width="0.167em"></mspace><mi>d</mi><mi>Σ</mi><mo stretchy="true" form="postfix">]</mo></mrow></mrow><annotation encoding="application/x-tex">= \text{tr}[-\Sigma^{-1}A\Sigma^{-1}\,d\Sigma]</annotation></semantics></math></div>
+      <div class="step-reason"><strong>Cyclic property of trace</strong><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext mathvariant="normal">tr</mtext><mrow><mo stretchy="true" form="prefix">(</mo><mi>X</mi><mi>Y</mi><mi>Z</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mtext mathvariant="normal">tr</mtext><mrow><mo stretchy="true" form="prefix">(</mo><mi>Z</mi><mi>X</mi><mi>Y</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">\text{tr}(XYZ) = \text{tr}(ZXY)</annotation></semantics></math>. Cycle so that <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mi>Σ</mi></mrow><annotation encoding="application/x-tex">d\Sigma</annotation></semantics></math> is at the end.</div>
+    </div>
+    <div class="step">
+      <div class="step-math"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>∴</mo><mspace width="0.278em"></mspace><mfrac displaystyle="true"><mi>∂</mi><mrow><mi>∂</mi><mi>Σ</mi></mrow></mfrac><mspace width="0.167em"></mspace><mtext mathvariant="normal">tr</mtext><mrow><mo stretchy="true" form="prefix">(</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mi>A</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mo>−</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mi>A</mi><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\therefore\; \dfrac{\partial}{\partial\Sigma}\,\text{tr}(\Sigma^{-1}A) = -\Sigma^{-1}A\Sigma^{-1}</annotation></semantics></math></div>
+      <div class="step-reason"><strong>Read off gradient</strong>For any scalar function <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>f</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">f(\Sigma)</annotation></semantics></math>: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mi>f</mi><mo>=</mo><mtext mathvariant="normal">tr</mtext><mspace width="-0.167em"></mspace><mrow><mo stretchy="true" form="prefix">[</mo><msup><mrow><mo stretchy="true" form="prefix">(</mo><mi>∂</mi><mi>f</mi><mi>/</mi><mi>∂</mi><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>⊤</mi></msup><mi>d</mi><mi>Σ</mi><mo stretchy="true" form="postfix">]</mo></mrow></mrow><annotation encoding="application/x-tex">df = \text{tr}\!\left[(\partial f/\partial\Sigma)^\top d\Sigma\right]</annotation></semantics></math>. Since <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Σ</mi><annotation encoding="application/x-tex">\Sigma</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>A</mi><annotation encoding="application/x-tex">A</annotation></semantics></math> are symmetric, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mrow><mo stretchy="true" form="prefix">(</mo><mo>−</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mi>A</mi><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mo stretchy="true" form="postfix">)</mo></mrow><mi>⊤</mi></msup><mo>=</mo><mo>−</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mi>A</mi><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup></mrow><annotation encoding="application/x-tex">(-\Sigma^{-1}A\Sigma^{-1})^\top = -\Sigma^{-1}A\Sigma^{-1}</annotation></semantics></math>, so the gradient equals <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mi>A</mi><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup></mrow><annotation encoding="application/x-tex">-\Sigma^{-1}A\Sigma^{-1}</annotation></semantics></math>.</div>
+    </div>
+  </div>
+
+  <h3 class="subsection">A.3 — Cyclic Property of Trace</h3>
+
+  <div class="box def">
+    <div class="box-head">Cyclic Property</div>
+    <p>For matrices <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>A</mi><annotation encoding="application/x-tex">A</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>B</mi><annotation encoding="application/x-tex">B</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>C</mi><annotation encoding="application/x-tex">C</annotation></semantics></math> of compatible dimensions:</p>
+    <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext mathvariant="normal">tr</mtext><mrow><mo stretchy="true" form="prefix">(</mo><mi>A</mi><mi>B</mi><mi>C</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mtext mathvariant="normal">tr</mtext><mrow><mo stretchy="true" form="prefix">(</mo><mi>C</mi><mi>A</mi><mi>B</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mtext mathvariant="normal">tr</mtext><mrow><mo stretchy="true" form="prefix">(</mo><mi>B</mi><mi>C</mi><mi>A</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">\text{tr}(ABC) = \text{tr}(CAB) = \text{tr}(BCA)</annotation></semantics></math>
+    <p>In particular, for a scalar quadratic form <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>𝐱</mi><mi>′</mi><mi>A</mi><mi>𝐱</mi></mrow><annotation encoding="application/x-tex">\mathbf{x}&#39;A\mathbf{x}</annotation></semantics></math>:</p>
+    <math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>𝐱</mi><mi>′</mi><mi>A</mi><mi>𝐱</mi><mo>=</mo><mtext mathvariant="normal">tr</mtext><mrow><mo stretchy="true" form="prefix">(</mo><mi>𝐱</mi><mi>′</mi><mi>A</mi><mi>𝐱</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mtext mathvariant="normal">tr</mtext><mrow><mo stretchy="true" form="prefix">(</mo><mi>A</mi><mi>𝐱</mi><mi>𝐱</mi><mi>′</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">\mathbf{x}&#39;A\mathbf{x} = \text{tr}(\mathbf{x}&#39;A\mathbf{x}) = \text{tr}(A\mathbf{x}\mathbf{x}&#39;)</annotation></semantics></math>
+    <p>This is the <strong>Trace Trick</strong> used in simplifying the log-likelihood.</p>
+  </div>
+</section>
+
+<!-- ─── Notation ─── -->
+<section id="notation">
+  <h2 class="section-heading">B. Notation Reference</h2>
+
+  <div class="notation-row"><div class="notation-sym"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>N</mi><mi>p</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>𝛍</mi><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">N_p(\boldsymbol{\mu},\Sigma)</annotation></semantics></math></div><div class="notation-desc">Multivariate normal distribution of dimension <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math>, mean vector <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>𝛍</mi><annotation encoding="application/x-tex">\boldsymbol{\mu}</annotation></semantics></math>, covariance matrix <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Σ</mi><annotation encoding="application/x-tex">\Sigma</annotation></semantics></math></div></div>
+  <div class="notation-row"><div class="notation-sym"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>W</mi><mi>p</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>n</mi><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">W_p(n,\Sigma)</annotation></semantics></math></div><div class="notation-desc">Wishart distribution of dimension <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>p</mi><annotation encoding="application/x-tex">p</annotation></semantics></math>, degrees of freedom <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>n</mi><annotation encoding="application/x-tex">n</annotation></semantics></math>, scale matrix <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Σ</mi><annotation encoding="application/x-tex">\Sigma</annotation></semantics></math></div></div>
+  <div class="notation-row"><div class="notation-sym"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msubsup><mi>χ</mi><mi>n</mi><mn>2</mn></msubsup><annotation encoding="application/x-tex">\chi^2_n</annotation></semantics></math></div><div class="notation-desc">Chi-square distribution with <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>n</mi><annotation encoding="application/x-tex">n</annotation></semantics></math> degrees of freedom</div></div>
+  <div class="notation-row"><div class="notation-sym"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mo>=</mo><mo>∑</mo><msub><mi>X</mi><mi>i</mi></msub><msub><mi>X</mi><mi>i</mi></msub><mi>′</mi></mrow><annotation encoding="application/x-tex">A = \sum X_i X_i&#39;</annotation></semantics></math></div><div class="notation-desc">Cross-product matrix — <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi><mo>×</mo><mi>p</mi></mrow><annotation encoding="application/x-tex">p \times p</annotation></semantics></math> symmetric positive semi-definite</div></div>
+  <div class="notation-row"><div class="notation-sym"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>S</mi><annotation encoding="application/x-tex">S</annotation></semantics></math></div><div class="notation-desc">Sample covariance matrix: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mn>1</mn><mrow><mi>n</mi><mo>−</mo><mn>1</mn></mrow></mfrac><mo>∑</mo><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mover><mi>X</mi><mo accent="true">‾</mo></mover><mo stretchy="true" form="postfix">)</mo></mrow><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo>−</mo><mover><mi>X</mi><mo accent="true">‾</mo></mover><mo stretchy="true" form="postfix">)</mo></mrow><mi>′</mi></mrow><annotation encoding="application/x-tex">\frac{1}{n-1}\sum(X_i-\bar{X})(X_i-\bar{X})&#39;</annotation></semantics></math> — unbiased</div></div>
+  <div class="notation-row"><div class="notation-sym"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>ℓ</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>𝛍</mi><mo>,</mo><mi>Σ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">\ell(\boldsymbol{\mu},\Sigma)</annotation></semantics></math></div><div class="notation-desc">Log-likelihood function</div></div>
+  <div class="notation-row"><div class="notation-sym"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext mathvariant="normal">tr</mtext><mrow><mo stretchy="true" form="prefix">(</mo><mi>M</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">\text{tr}(M)</annotation></semantics></math></div><div class="notation-desc">Trace of matrix <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>M</mi><annotation encoding="application/x-tex">M</annotation></semantics></math> — sum of diagonal elements</div></div>
+  <div class="notation-row"><div class="notation-sym"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="true" form="prefix">|</mo><mi>M</mi><mo stretchy="true" form="postfix">|</mo></mrow><annotation encoding="application/x-tex">|M|</annotation></semantics></math> or <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>det</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>M</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">\det(M)</annotation></semantics></math></div><div class="notation-desc">Determinant of matrix <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>M</mi><annotation encoding="application/x-tex">M</annotation></semantics></math></div></div>
+  <div class="notation-row"><div class="notation-sym"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext mathvariant="normal">adj</mtext><mrow><mo stretchy="true" form="prefix">(</mo><mi>M</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">\text{adj}(M)</annotation></semantics></math></div><div class="notation-desc">Adjugate (classical adjoint) of matrix <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>M</mi><annotation encoding="application/x-tex">M</annotation></semantics></math></div></div>
+  <div class="notation-row"><div class="notation-sym"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>𝛍</mi><mo accent="true">̂</mo></mover><mo>,</mo><mspace width="0.167em"></mspace><mover><mi>Σ</mi><mo accent="true">̂</mo></mover></mrow><annotation encoding="application/x-tex">\hat{\boldsymbol{\mu}},\,\hat{\Sigma}</annotation></semantics></math></div><div class="notation-desc">Maximum likelihood estimators of <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>𝛍</mi><annotation encoding="application/x-tex">\boldsymbol{\mu}</annotation></semantics></math> and <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Σ</mi><annotation encoding="application/x-tex">\Sigma</annotation></semantics></math></div></div>
+  <div class="notation-row"><div class="notation-sym"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>B</mi><mo>=</mo><msup><mi>Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup></mrow><annotation encoding="application/x-tex">B = \Sigma^{-1}</annotation></semantics></math></div><div class="notation-desc">Precision matrix (inverse of covariance); symmetric since <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Σ</mi><annotation encoding="application/x-tex">\Sigma</annotation></semantics></math> is symmetric</div></div>
+  <div class="notation-row"><div class="notation-sym"><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi>X</mi><mo accent="true">‾</mo></mover><annotation encoding="application/x-tex">\bar{X}</annotation></semantics></math></div><div class="notation-desc">Sample mean vector: <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mn>1</mn><mi>n</mi></mfrac><msubsup><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></msubsup><msub><mi>X</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">\frac{1}{n}\sum_{i=1}^n X_i</annotation></semantics></math></div></div>
+</section>
+
+<div style="height:40px;"></div>
+
+</div><!-- /content-inner -->
+</main>
+
+<script>
+// Sidebar active link highlighting
+const links = document.querySelectorAll('.nav-link');
+const sections = document.querySelectorAll('section, .hero');
+
+function onScroll() {
+  let current = '';
+  sections.forEach(sec => {
+    const top = sec.getBoundingClientRect().top;
+    if (top <= 100) current = sec.id;
+  });
+  links.forEach(link => {
+    link.classList.remove('active');
+    const href = link.getAttribute('href');
+    if (href && href.slice(1) === current) {
+      link.classList.add('active');
+    }
+  });
+}
+
+window.addEventListener('scroll', onScroll, { passive: true });
+onScroll();
+</script>
+
+</body>
+</html>

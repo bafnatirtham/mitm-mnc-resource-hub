@@ -1,0 +1,894 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}</style><style>:root{color-scheme:light dark;--md-bg:#fff;--md-text:rgba(0,0,0,.8);--md-muted:rgba(0,0,0,.6);--md-fill:rgba(0,0,0,.04);--md-fill-strong:rgba(0,0,0,.06);--md-rule:rgba(0,0,0,.1);--md-rule-strong:rgba(0,0,0,.16);--md-link:hsl(210 100% 45%)}@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){--md-bg:#0d0d0d;--md-text:rgba(255,255,255,.85);--md-muted:rgba(255,255,255,.6);--md-fill:rgba(255,255,255,.06);--md-fill-strong:rgba(255,255,255,.09);--md-rule:rgba(255,255,255,.14);--md-rule-strong:rgba(255,255,255,.22);--md-link:hsl(210 100% 72%)}}:root[data-theme="dark"]{color-scheme:dark;--md-bg:#0d0d0d;--md-text:rgba(255,255,255,.85);--md-muted:rgba(255,255,255,.6);--md-fill:rgba(255,255,255,.06);--md-fill-strong:rgba(255,255,255,.09);--md-rule:rgba(255,255,255,.14);--md-rule-strong:rgba(255,255,255,.22);--md-link:hsl(210 100% 72%)}:root[data-theme="light"]{color-scheme:light}@media print{:root,:root[data-theme="dark"]{color-scheme:light;--md-bg:#fff;--md-text:rgba(0,0,0,.8);--md-muted:rgba(0,0,0,.6);--md-fill:rgba(0,0,0,.04);--md-fill-strong:rgba(0,0,0,.06);--md-rule:rgba(0,0,0,.1);--md-rule-strong:rgba(0,0,0,.16);--md-link:hsl(210 100% 45%)}}body{background:var(--md-bg);color:var(--md-text);max-width:720px;margin:0 auto;padding:32px;display:flex;flex-direction:column;gap:10px;font:14px/1.55 -apple-system,BlinkMacSystemFont,'SF Pro','Segoe UI',sans-serif;overflow-wrap:break-word}body>:first-child{margin-top:0}h1,h2,h3,h4,h5,h6{margin:6px 0 0;line-height:1.25;font-weight:600;text-wrap:balance}h1{font-size:1.35em}h2{font-size:1.15em;color:var(--md-muted)}h3,h4,h5,h6{font-size:1em}p,ul,ol,blockquote,table,pre,hr{margin:0}strong{font-weight:600}a{color:var(--md-link);text-decoration:none}a:hover{text-decoration:underline}ul,ol{display:flex;flex-direction:column;gap:6px;padding-left:22px}ul{list-style:disc}ol{list-style:decimal}:is(li,td,th)>*+:is(p,ul,ol,blockquote){margin-top:6px}blockquote{display:flex;flex-direction:column;gap:10px;border-left:2px solid var(--md-rule);padding-left:10px;color:var(--md-muted)}:not(pre)>code{background:var(--md-fill);padding:1px 3px;border-radius:4px;font:.92em 'SF Mono',ui-monospace,Menlo,Consolas,monospace}a>code{background:none;color:inherit}pre{background:var(--md-fill);padding:10px 12px;border-radius:6px;overflow-x:auto;font:12px/1.5 'SF Mono',ui-monospace,Menlo,Consolas,monospace;margin-block:4px}pre code{background:none;padding:0;font:inherit}table{width:100%;border-collapse:separate;border-spacing:2px;font:inherit}th,td{padding:6px 8px;border-radius:3px;text-align:left;vertical-align:top}th{background:var(--md-fill-strong);font-weight:600}td{background:var(--md-fill)}:is(th,td) :not(pre)>code{background:transparent}hr{border:0;border-top:1px solid var(--md-rule-strong);margin-block:10px}img{max-width:100%;height:auto;border-radius:4px}</style>
+</head><body>
+<h1>Sorting Algorithms — Complete Study Guide</h1>
+<h3>Algorithms &amp; Computational Complexity — Midterm Prep</h3>
+<hr>
+<h2>How to Use This Guide</h2>
+<p>Each algorithm follows the same structure:</p>
+<ol>
+<li><strong>What it does / How it works</strong> — the core idea in plain language</li>
+<li><strong>Pseudocode</strong> — the algorithm to memorize</li>
+<li><strong>Dry Run</strong> — normal case + special cases (sorted, reverse sorted, duplicates, tiny arrays)</li>
+<li><strong>Time Complexity</strong> — best, average, worst, with derivation (recurrence + tree where relevant)</li>
+<li><strong>Important Points</strong> — stability, in-place-ness, gotchas</li>
+<li><strong>Checklist</strong> — quick self-test before moving on</li>
+</ol>
+<p>At the end: a <strong>master comparison table</strong> and a <strong>recurrence relations + recursion tree deep-dive</strong>.</p>
+<hr>
+<h1>PART A: O(n²) Comparison Sorts</h1>
+<h3>Bubble Sort, Selection Sort, Insertion Sort</h3>
+<p>These three share a skeleton: two nested loops scanning the array. What differs is <em>what</em> triggers a swap and <em>when</em>.</p>
+<hr>
+<h2>1. Bubble Sort</h2>
+<h3>What it does / How it works</h3>
+<p>Repeatedly steps through the array, comparing <strong>adjacent</strong> elements and swapping them if they're in the wrong order. Each full pass &quot;bubbles&quot; the largest unsorted element to its correct position at the end. Repeat until no swaps occur.</p>
+<h3>Pseudocode</h3>
+<pre><code>BUBBLE-SORT(A, n)
+  for i = 0 to n-2
+      swapped = false
+      for j = 0 to n-2-i
+          if A[j] &gt; A[j+1]
+              swap(A[j], A[j+1])
+              swapped = true
+      if swapped == false
+          break                // optimized early exit
+</code></pre>
+<h3>Dry Run — Normal Case</h3>
+<p>Array: <code>[5, 2, 9, 1, 5]</code></p>
+<table>
+<thead>
+<tr>
+<th>Pass</th>
+<th>Array state after pass</th>
+<th>Swaps</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>[2, 5, 1, 5, 9]</td>
+<td>3</td>
+</tr>
+<tr>
+<td>2</td>
+<td>[2, 1, 5, 5, 9]</td>
+<td>1</td>
+</tr>
+<tr>
+<td>3</td>
+<td>[1, 2, 5, 5, 9]</td>
+<td>1</td>
+</tr>
+<tr>
+<td>4</td>
+<td>[1, 2, 5, 5, 9]</td>
+<td>0 → early exit</td>
+</tr>
+</tbody>
+</table>
+<h3>Dry Run — Special Cases</h3>
+<ul>
+<li><strong>Already sorted</strong> <code>[1,2,3,4,5]</code>: Pass 1 makes 0 swaps → <code>swapped = false</code> → loop exits after <strong>1 pass</strong>. This is why the optimized version is O(n), not O(n²).</li>
+<li><strong>Reverse sorted</strong> <code>[5,4,3,2,1]</code>: Every pass swaps maximally — worst case, needs all n-1 passes.</li>
+<li><strong>Duplicates</strong> <code>[3,3,3]</code>: No swaps ever happen (since it's <code>A[j] &gt; A[j+1]</code>, not <code>&gt;=</code>) — sorted in 1 pass, and <strong>stability preserved</strong> because equal elements are never swapped past each other.</li>
+<li><strong>n = 1 or 0</strong>: Outer loop doesn't execute — trivially &quot;sorted.&quot;</li>
+</ul>
+<h3>Time Complexity</h3>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>Complexity</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Best</td>
+<td><strong>O(n)</strong></td>
+<td>Already sorted (with early-exit flag)</td>
+</tr>
+<tr>
+<td>Average</td>
+<td><strong>O(n²)</strong></td>
+<td>Random order</td>
+</tr>
+<tr>
+<td>Worst</td>
+<td><strong>O(n²)</strong></td>
+<td>Reverse sorted</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Derivation:</strong> Total comparisons without early exit = (n-1) + (n-2) + ... + 1 = n(n-1)/2 = O(n²). With the swapped-flag optimization, best case collapses to a single O(n) pass.</p>
+<h3>Important Points</h3>
+<ul>
+<li><strong>Stable</strong>: Yes (equal elements never cross each other)</li>
+<li><strong>In-place</strong>: Yes, O(1) extra space</li>
+<li><strong>Adaptive</strong>: Yes, with the early-exit optimization</li>
+<li>Rarely used in practice — purely pedagogical / useful when the array is nearly sorted</li>
+</ul>
+<h3>Checklist</h3>
+<ul>
+<li><input disabled="" type="checkbox"> Can I trace all passes on a 5-element array without looking?</li>
+<li><input disabled="" type="checkbox"> Do I know why the optimized version is O(n) on sorted input?</li>
+<li><input disabled="" type="checkbox"> Can I explain why it's stable?</li>
+</ul>
+<hr>
+<h2>2. Selection Sort</h2>
+<h3>What it does / How it works</h3>
+<p>Divides the array into a sorted and unsorted part. On each pass, <strong>finds the minimum</strong> element in the unsorted part and swaps it into the correct position at the boundary.</p>
+<h3>Pseudocode</h3>
+<pre><code>SELECTION-SORT(A, n)
+  for i = 0 to n-2
+      minIdx = i
+      for j = i+1 to n-1
+          if A[j] &lt; A[minIdx]
+              minIdx = j
+      swap(A[i], A[minIdx])
+</code></pre>
+<h3>Dry Run — Normal Case</h3>
+<p>Array: <code>[5, 2, 9, 1, 5]</code></p>
+<table>
+<thead>
+<tr>
+<th>i</th>
+<th>Min found</th>
+<th>Array after swap</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>1 (idx 3)</td>
+<td>[1, 2, 9, 5, 5]</td>
+</tr>
+<tr>
+<td>1</td>
+<td>2 (idx 1)</td>
+<td>[1, 2, 9, 5, 5]</td>
+</tr>
+<tr>
+<td>2</td>
+<td>5 (idx 3)</td>
+<td>[1, 2, 5, 9, 5]</td>
+</tr>
+<tr>
+<td>3</td>
+<td>5 (idx 4)</td>
+<td>[1, 2, 5, 5, 9]</td>
+</tr>
+</tbody>
+</table>
+<h3>Dry Run — Special Cases</h3>
+<ul>
+<li><strong>Already sorted / reverse sorted</strong>: <strong>No difference in comparisons</strong> — Selection Sort always scans the full remaining unsorted part regardless of order. This is its defining trait: it is <strong>not adaptive</strong>. Best = Worst = O(n²).</li>
+<li><strong>Duplicates</strong>: <code>[4, 2, 4, 1]</code> — watch this carefully: if you always pick the <em>leftmost</em> minimum, equal elements can get swapped across each other, breaking stability. E.g., swapping A[i] with a far-away minIdx jumps a duplicate over other equal elements.</li>
+<li><strong>n = 1</strong>: No swaps needed.</li>
+</ul>
+<h3>Time Complexity</h3>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>Complexity</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Best</td>
+<td><strong>O(n²)</strong></td>
+</tr>
+<tr>
+<td>Average</td>
+<td><strong>O(n²)</strong></td>
+</tr>
+<tr>
+<td>Worst</td>
+<td><strong>O(n²)</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Derivation:</strong> Regardless of input, the inner loop always runs for every i: (n-1)+(n-2)+...+1 = n(n-1)/2 comparisons — <strong>always</strong>, no shortcut possible, since you must scan the whole unsorted region to guarantee the minimum.</p>
+<h3>Important Points</h3>
+<ul>
+<li><strong>Stable</strong>: <strong>No</strong> (standard implementation) — a swap can move an element past an equal one</li>
+<li><strong>In-place</strong>: Yes, O(1) extra space</li>
+<li><strong>Adaptive</strong>: <strong>No</strong> — same number of comparisons regardless of input order</li>
+<li><strong>Fewest swaps</strong> of any O(n²) sort — exactly n-1 swaps max. Useful when write/swap cost is expensive (e.g., flash memory).</li>
+</ul>
+<h3>Checklist</h3>
+<ul>
+<li><input disabled="" type="checkbox"> Do I know why Selection Sort's best case is still O(n²)?</li>
+<li><input disabled="" type="checkbox"> Can I construct a small example showing it's NOT stable?</li>
+<li><input disabled="" type="checkbox"> Do I know it makes only n-1 swaps total (vs O(n²) comparisons)?</li>
+</ul>
+<hr>
+<h2>3. Insertion Sort</h2>
+<h3>What it does / How it works</h3>
+<p>Builds the sorted array one element at a time — takes the next unsorted element and <strong>inserts it into its correct position</strong> among the already-sorted elements by shifting larger elements right.</p>
+<h3>Pseudocode</h3>
+<pre><code>INSERTION-SORT(A, n)
+  for i = 1 to n-1
+      key = A[i]
+      j = i - 1
+      while j &gt;= 0 and A[j] &gt; key
+          A[j+1] = A[j]
+          j = j - 1
+      A[j+1] = key
+</code></pre>
+<h3>Dry Run — Normal Case</h3>
+<p>Array: <code>[5, 2, 9, 1, 5]</code></p>
+<table>
+<thead>
+<tr>
+<th>i</th>
+<th>key</th>
+<th>Array state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>2</td>
+<td>[2, 5, 9, 1, 5]</td>
+</tr>
+<tr>
+<td>2</td>
+<td>9</td>
+<td>[2, 5, 9, 1, 5]</td>
+</tr>
+<tr>
+<td>3</td>
+<td>1</td>
+<td>[1, 2, 5, 9, 5]</td>
+</tr>
+<tr>
+<td>4</td>
+<td>5</td>
+<td>[1, 2, 5, 5, 9]</td>
+</tr>
+</tbody>
+</table>
+<h3>Dry Run — Special Cases</h3>
+<ul>
+<li><strong>Already sorted</strong> <code>[1,2,3,4,5]</code>: inner <code>while</code> never triggers (A[j] &gt; key always false) → each element requires exactly <strong>1 comparison</strong> → <strong>O(n) total</strong> — this is Insertion Sort's best case and why it's the go-to for <em>nearly sorted</em> data.</li>
+<li><strong>Reverse sorted</strong> <code>[5,4,3,2,1]</code>: every new key must shift past <strong>all</strong> previously sorted elements → maximal shifts → O(n²) worst case.</li>
+<li><strong>Duplicates</strong>: <code>A[j] &gt; key</code> (strict) means equal elements are never shifted past each other → <strong>stable</strong>.</li>
+<li><strong>n = 1</strong>: Loop doesn't execute.</li>
+</ul>
+<h3>Time Complexity</h3>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>Complexity</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Best</td>
+<td><strong>O(n)</strong></td>
+<td>Already sorted</td>
+</tr>
+<tr>
+<td>Average</td>
+<td><strong>O(n²)</strong></td>
+<td>Random order</td>
+</tr>
+<tr>
+<td>Worst</td>
+<td><strong>O(n²)</strong></td>
+<td>Reverse sorted</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Derivation:</strong> Worst case shifts = 1 + 2 + ... + (n-1) = n(n-1)/2 = O(n²). Best case: 1 comparison per element × n elements = O(n).</p>
+<h3>Important Points</h3>
+<ul>
+<li><strong>Stable</strong>: Yes</li>
+<li><strong>In-place</strong>: Yes, O(1) extra space</li>
+<li><strong>Adaptive</strong>: Yes — very efficient on nearly-sorted data, and used as the base case cutoff inside real-world hybrid sorts (e.g., Timsort, introsort switch to insertion sort for small subarrays)</li>
+<li><strong>Online algorithm</strong>: can sort a stream of data as it arrives, since it processes elements one at a time</li>
+</ul>
+<h3>Checklist</h3>
+<ul>
+<li><input disabled="" type="checkbox"> Can I explain why Insertion Sort is the fastest O(n²) sort for nearly-sorted input?</li>
+<li><input disabled="" type="checkbox"> Do I know why it's used as a subroutine inside Merge Sort/Quick Sort optimizations for small arrays?</li>
+<li><input disabled="" type="checkbox"> Can I dry-run it on a 5-element reverse-sorted array?</li>
+</ul>
+<hr>
+<h1>PART B: Divide-and-Conquer Sorts</h1>
+<h3>Merge Sort, Quick Sort</h3>
+<p>These use <strong>recurrence relations</strong> — the actual math the midterm will test.</p>
+<hr>
+<h2>4. Merge Sort</h2>
+<h3>What it does / How it works</h3>
+<p>Classic divide-and-conquer: <strong>split</strong> the array into two halves, <strong>recursively sort</strong> each half, then <strong>merge</strong> the two sorted halves back together.</p>
+<h3>Pseudocode</h3>
+<pre><code>MERGE-SORT(A, left, right)
+  if left &lt; right
+      mid = (left + right) / 2
+      MERGE-SORT(A, left, mid)
+      MERGE-SORT(A, mid+1, right)
+      MERGE(A, left, mid, right)
+
+MERGE(A, left, mid, right)
+  create temp arrays L = A[left..mid], R = A[mid+1..right]
+  i = j = 0, k = left
+  while i &lt; len(L) and j &lt; len(R)
+      if L[i] &lt;= R[j]:  A[k] = L[i]; i++
+      else:             A[k] = R[j]; j++
+      k++
+  copy remaining elements of L (if any) into A
+  copy remaining elements of R (if any) into A
+</code></pre>
+<h3>Dry Run — Normal Case</h3>
+<p>Array: <code>[5, 2, 9, 1]</code></p>
+<pre><code>Split:      [5, 2, 9, 1]
+          /              \
+      [5, 2]            [9, 1]
+      /    \            /    \
+    [5]    [2]        [9]    [1]
+
+Merge:
+    [5] + [2]  -&gt; [2, 5]
+    [9] + [1]  -&gt; [1, 9]
+    [2, 5] + [1, 9] -&gt; [1, 2, 5, 9]
+</code></pre>
+<h3>Dry Run — Special Cases</h3>
+<ul>
+<li><strong>Already sorted / reverse sorted / duplicates</strong>: Merge Sort's splitting and merging pattern is <strong>identical regardless of input order</strong> — always O(n log n). This is its key exam-worthy property: <strong>no best/worst case gap</strong>.</li>
+<li><strong>Odd length arrays</strong>: mid = floor((left+right)/2) — practice with n = 5 or n = 7 to make sure the split boundary logic is clear.</li>
+<li><strong>n = 1</strong>: base case, <code>left &lt; right</code> is false, returns immediately (single element is &quot;sorted&quot;).</li>
+</ul>
+<h3>Time Complexity — Recurrence Relation &amp; Tree Diagram</h3>
+<p><strong>Recurrence:</strong> <code>T(n) = 2T(n/2) + O(n)</code></p>
+<ul>
+<li><code>2T(n/2)</code> → two recursive calls, each on half the array</li>
+<li><code>O(n)</code> → cost of the merge step (linear scan to combine)</li>
+</ul>
+<p><strong>Recursion Tree:</strong></p>
+<pre><code>Level 0:            n                          → cost n
+                  /     \
+Level 1:      n/2        n/2                    → cost n/2 + n/2 = n
+             /    \      /    \
+Level 2:   n/4   n/4   n/4   n/4                 → cost n
+   ...                                          ...
+Level log n:  1  1  1  1  ...  1  (n leaves)     → cost n
+</code></pre>
+<ul>
+<li>Number of levels = <strong>log₂ n</strong> (array halves each time until size 1)</li>
+<li>Cost <strong>per level = O(n)</strong> (splitting/merging total work at each level is always n)</li>
+<li>Total = (number of levels) × (cost per level) = <strong>O(n log n)</strong></li>
+</ul>
+<p><strong>Master Theorem check:</strong> a = 2, b = 2, f(n) = n → compare n^(log_b a) = n^1 = n with f(n) = n → <strong>Case 2</strong> (equal) → T(n) = Θ(n log n) ✓</p>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>Complexity</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Best</td>
+<td><strong>O(n log n)</strong></td>
+</tr>
+<tr>
+<td>Average</td>
+<td><strong>O(n log n)</strong></td>
+</tr>
+<tr>
+<td>Worst</td>
+<td><strong>O(n log n)</strong></td>
+</tr>
+</tbody>
+</table>
+<h3>Important Points</h3>
+<ul>
+<li><strong>Stable</strong>: Yes (in the merge step, use <code>&lt;=</code> so equal elements from the left array are placed first)</li>
+<li><strong>In-place</strong>: <strong>No</strong> — needs O(n) auxiliary space for the temp arrays (this is its main downside)</li>
+<li><strong>Adaptive</strong>: No — same cost regardless of input order</li>
+<li>Excellent for <strong>linked lists</strong> (no random access needed) and <strong>external sorting</strong> (large data that doesn't fit in memory)</li>
+</ul>
+<h3>Checklist</h3>
+<ul>
+<li><input disabled="" type="checkbox"> Can I draw the recursion tree from memory and explain why each level costs O(n)?</li>
+<li><input disabled="" type="checkbox"> Can I derive T(n) = 2T(n/2) + O(n) → O(n log n) using both the tree method AND the Master Theorem?</li>
+<li><input disabled="" type="checkbox"> Do I know why Merge Sort has no worst-case gap (unlike Quick Sort)?</li>
+<li><input disabled="" type="checkbox"> Do I know why it needs O(n) extra space?</li>
+</ul>
+<hr>
+<h2>5. Quick Sort</h2>
+<h3>What it does / How it works</h3>
+<p>Also divide-and-conquer, but the work happens <strong>before</strong> recursion: pick a <strong>pivot</strong>, <strong>partition</strong> the array so smaller elements go left and larger go right, then recursively sort each side. Unlike Merge Sort, there's no merge step — partitioning does the sorting in place.</p>
+<h3>Pseudocode</h3>
+<pre><code>QUICK-SORT(A, low, high)
+  if low &lt; high
+      pivotIndex = PARTITION(A, low, high)
+      QUICK-SORT(A, low, pivotIndex - 1)
+      QUICK-SORT(A, pivotIndex + 1, high)
+
+PARTITION(A, low, high)         // Lomuto scheme, last element as pivot
+  pivot = A[high]
+  i = low - 1
+  for j = low to high - 1
+      if A[j] &lt;= pivot
+          i = i + 1
+          swap(A[i], A[j])
+  swap(A[i+1], A[high])
+  return i + 1
+</code></pre>
+<h3>Dry Run — Normal Case</h3>
+<p>Array: <code>[5, 2, 9, 1, 5]</code>, pivot = last element = 5</p>
+<pre><code>j=0: A[0]=5 &lt;=5 -&gt; i=0, swap(A[0],A[0]) -&gt; [5,2,9,1,5]
+j=1: A[1]=2 &lt;=5 -&gt; i=1, swap(A[1],A[1]) -&gt; [5,2,9,1,5]
+j=2: A[2]=9  &gt;5 -&gt; skip
+j=3: A[3]=1 &lt;=5 -&gt; i=2, swap(A[2],A[3]) -&gt; [5,2,1,9,5]
+swap(A[3], A[4]) -&gt; [5,2,1,5,9]   pivot lands at index 3
+</code></pre>
+<p>Recurse left on <code>[5,2,1]</code> (indices 0-2), right on <code>[]</code> (index 4 alone).</p>
+<h3>Dry Run — Special Cases (IMPORTANT — most tested)</h3>
+<ul>
+<li><strong>Already sorted</strong> <code>[1,2,3,4,5]</code> with <strong>last-element pivot</strong>: partition always produces one empty side (pivot is always the largest remaining) → maximally <strong>unbalanced recursion</strong> → this is the <strong>worst case</strong>, O(n²).</li>
+<li><strong>Reverse sorted</strong>: same problem with last-element pivot — worst case again.</li>
+<li><strong>Random pivot / median-of-three pivot</strong>: avoids this pathological case on sorted input — this is why real-world implementations randomize the pivot or pick median-of-three.</li>
+<li><strong>All duplicates</strong> <code>[3,3,3,3]</code>: with <code>&lt;=</code> in the Lomuto scheme, everything goes to one side → also degrades toward O(n²) unless a 3-way partition (Dutch national flag) is used.</li>
+<li><strong>n = 1 or 0</strong>: <code>low &lt; high</code> false, returns immediately.</li>
+</ul>
+<h3>Time Complexity — Recurrence Relations &amp; Tree Diagrams (Both Cases)</h3>
+<p><strong>Best/Average case — balanced partition:</strong>
+<code>T(n) = 2T(n/2) + O(n)</code> — same recurrence as Merge Sort!</p>
+<pre><code>Level 0:        n                → n
+              /    \
+Level 1:   n/2     n/2           → n
+          /   \    /   \
+Level 2: n/4  n/4 n/4  n/4       → n
+...
+log n levels, O(n) per level → O(n log n)
+</code></pre>
+<p><strong>Worst case — skewed partition (sorted input, bad pivot):</strong>
+<code>T(n) = T(n-1) + O(n)</code>  (one side always empty, other side has n-1 elements)</p>
+<pre><code>Level 0:  n                    → cost n
+Level 1:  n-1                  → cost n-1
+Level 2:  n-2                  → cost n-2
+   ...
+Level n-1: 1                   → cost 1
+
+Tree is a SKEWED/LINEAR chain, not balanced — n levels instead of log n
+Total = n + (n-1) + (n-2) + ... + 1 = n(n+1)/2 = O(n²)
+</code></pre>
+<p>This skewed-tree picture is exactly what separates Quick Sort's worst case from Merge Sort's guaranteed behavior — <strong>make sure you can draw both trees side by side.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>Complexity</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Best</td>
+<td><strong>O(n log n)</strong></td>
+<td>Balanced partitions every time</td>
+</tr>
+<tr>
+<td>Average</td>
+<td><strong>O(n log n)</strong></td>
+<td>Random pivot placement</td>
+</tr>
+<tr>
+<td>Worst</td>
+<td><strong>O(n²)</strong></td>
+<td>Already sorted/reverse sorted + bad (first/last) pivot choice</td>
+</tr>
+</tbody>
+</table>
+<h3>Important Points</h3>
+<ul>
+<li><strong>Stable</strong>: <strong>No</strong> (partitioning swaps elements across the array, can reorder equal elements)</li>
+<li><strong>In-place</strong>: Yes, O(log n) extra space for recursion stack (O(n) in worst-case skewed recursion)</li>
+<li><strong>Adaptive</strong>: No (in the naive sense — but pivot strategy changes real-world behavior drastically)</li>
+<li><strong>Fastest in practice</strong> among comparison sorts despite O(n log n) average = same as Merge Sort, due to good cache locality and low constant factors — commonly the default in library implementations (with optimizations like randomized/median-of-three pivots, switching to insertion sort for small subarrays)</li>
+<li><strong>Optimized/Randomized version</strong>: choosing pivot randomly makes worst case extremely unlikely — <strong>expected</strong> time is O(n log n) regardless of input arrangement</li>
+</ul>
+<h3>Checklist</h3>
+<ul>
+<li><input disabled="" type="checkbox"> Can I dry-run Lomuto partition step-by-step and get the correct pivot index?</li>
+<li><input disabled="" type="checkbox"> Can I explain and draw why sorted input + last-element pivot gives O(n²)?</li>
+<li><input disabled="" type="checkbox"> Can I draw BOTH the balanced tree (n log n) and skewed tree (n²) from memory?</li>
+<li><input disabled="" type="checkbox"> Do I know why Quick Sort is not stable, with a concrete counter-example?</li>
+<li><input disabled="" type="checkbox"> Do I know how randomized pivot selection changes the guarantee to &quot;expected O(n log n)&quot;?</li>
+</ul>
+<hr>
+<h1>PART C: Linear-Time / Non-Comparison Sorts</h1>
+<h3>Counting Sort, Radix Sort, Bucket Sort</h3>
+<p><strong>Mental model shift:</strong> these don't compare elements to each other — they use the <em>value</em> of elements directly (as array indices or bucket keys) to place them. This is why they can beat the Ω(n log n) comparison-sort lower bound — but only under specific assumptions about the data.</p>
+<hr>
+<h2>6. Counting Sort</h2>
+<h3>What it does / How it works</h3>
+<p>Counts occurrences of each distinct value, then uses those counts to compute each element's final position directly — no comparisons at all. Works only on <strong>non-negative integers within a known, reasonably small range [0, k]</strong>.</p>
+<h3>Pseudocode</h3>
+<pre><code>COUNTING-SORT(A, n, k)          // k = max value in A
+  count = array of size k+1, initialized to 0
+  output = array of size n
+
+  for i = 0 to n-1
+      count[A[i]] += 1
+
+  for i = 1 to k
+      count[i] += count[i-1]      // prefix sum -&gt; gives final positions
+
+  for i = n-1 downto 0             // iterate backwards for stability
+      output[count[A[i]] - 1] = A[i]
+      count[A[i]] -= 1
+
+  return output
+</code></pre>
+<h3>Dry Run — Normal Case</h3>
+<p>Array: <code>[4, 2, 2, 8, 3, 3, 1]</code>, k = 8</p>
+<p><strong>Step 1 — Count:</strong>
+<code>count = [0,1,2,2,1,0,0,0,1]</code>  (index = value, value = frequency)</p>
+<p><strong>Step 2 — Prefix sum (cumulative count):</strong>
+<code>count = [0,1,3,5,6,6,6,6,7]</code></p>
+<p><strong>Step 3 — Place elements (iterate A backwards for stability):</strong>
+<code>A[6]=1</code> → position count[1]-1 = 0 → output[0]=1, count[1]=0
+<code>A[5]=3</code> → position count[3]-1 = 4 → output[4]=3, count[3]=4
+<code>A[4]=3</code> → position count[3]-1 = 3 → output[3]=3, count[3]=3
+... continue similarly →
+<code>Output: [1, 2, 2, 3, 3, 4, 8]</code></p>
+<h3>Dry Run — Special Cases</h3>
+<ul>
+<li><strong>Negative numbers</strong>: Standard Counting Sort <strong>breaks</strong> — array indices can't be negative. Fix: offset all values by <code>abs(min)</code> before counting.</li>
+<li><strong>Large range (k &gt;&gt; n)</strong>: e.g., sorting 10 numbers where values range 0 to 1,000,000 → count array becomes huge → <strong>O(n+k) degenerates toward O(k)</strong>, very inefficient. This is the classic &quot;when NOT to use Counting Sort&quot; exam question.</li>
+<li><strong>All same value</strong>: <code>[5,5,5]</code> → count array has a single non-zero entry, sorts trivially in O(n+k).</li>
+<li><strong>Floating point values</strong>: Not directly usable — would need Bucket Sort instead.</li>
+</ul>
+<h3>Time Complexity</h3>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>Complexity</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Best</td>
+<td><strong>O(n + k)</strong></td>
+</tr>
+<tr>
+<td>Average</td>
+<td><strong>O(n + k)</strong></td>
+</tr>
+<tr>
+<td>Worst</td>
+<td><strong>O(n + k)</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Derivation:</strong> O(n) to count all elements + O(k) to compute prefix sums + O(n) to place elements into output = O(n + k). No recurrence relation needed — it's a straight-line derivation, not divide-and-conquer.</p>
+<h3>Important Points</h3>
+<ul>
+<li><strong>Stable</strong>: Yes — <strong>but only if you iterate backwards</strong> in the placement step (this is a very common exam trap)</li>
+<li><strong>In-place</strong>: No — needs O(n+k) auxiliary space</li>
+<li><strong>Not comparison-based</strong> → can beat the Ω(n log n) lower bound that applies to comparison sorts</li>
+<li>Efficient <strong>only when k = O(n)</strong> — if k is much larger than n, it becomes impractical</li>
+<li>Often used as a <strong>subroutine inside Radix Sort</strong></li>
+</ul>
+<h3>Checklist</h3>
+<ul>
+<li><input disabled="" type="checkbox"> Can I compute the count array and prefix sum array by hand?</li>
+<li><input disabled="" type="checkbox"> Do I know why iterating backwards in the placement step preserves stability?</li>
+<li><input disabled="" type="checkbox"> Can I explain why large k makes Counting Sort impractical?</li>
+<li><input disabled="" type="checkbox"> Do I know it needs non-negative integer input (or an offset trick for negatives)?</li>
+</ul>
+<hr>
+<h2>7. Radix Sort</h2>
+<h3>What it does / How it works</h3>
+<p>Sorts numbers <strong>digit by digit</strong>, starting from the <strong>least significant digit (LSD)</strong> to the most significant, using a <strong>stable</strong> sort (typically Counting Sort) as a subroutine at each digit position.</p>
+<h3>Pseudocode</h3>
+<pre><code>RADIX-SORT(A, n, d)              // d = number of digits in max element
+  for digit position i = 1 to d   // starting from least significant
+      use a stable sort (Counting Sort) to sort A based on digit i
+</code></pre>
+<h3>Dry Run — Normal Case</h3>
+<p>Array: <code>[170, 45, 75, 90, 802, 24, 2, 66]</code> (max digits d = 3)</p>
+<p><strong>Pass 1 — sort by units digit:</strong>
+<code>[170, 90, 802, 2, 24, 45, 75, 66]</code></p>
+<p><strong>Pass 2 — sort by tens digit:</strong>
+<code>[802, 2, 24, 45, 66, 170, 75, 90]</code></p>
+<p><strong>Pass 3 — sort by hundreds digit:</strong>
+<code>[2, 24, 45, 66, 75, 90, 170, 802]</code> ✓ sorted</p>
+<h3>Dry Run — Special Cases</h3>
+<ul>
+<li><strong>Different digit lengths</strong>: pad shorter numbers with leading zeros conceptually (e.g., treat <code>2</code> as <code>002</code>) so every pass has a well-defined digit — otherwise the digit-extraction logic breaks.</li>
+<li><strong>Why LSD and not MSD?</strong> If you sorted by the most significant digit first, you'd need to recursively re-sort within each digit-group — MSD radix sort is possible but far more complex (essentially becomes bucket-based recursion). LSD radix sort works because <strong>each pass's stable sort preserves the ordering established by previous (less significant) passes</strong> — this is the key insight to explain in an exam answer.</li>
+<li><strong>Negative numbers</strong>: needs special handling (sign bit / offset), standard version assumes non-negative integers.</li>
+</ul>
+<h3>Time Complexity</h3>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>Complexity</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Best</td>
+<td><strong>O(d(n + k))</strong></td>
+</tr>
+<tr>
+<td>Average</td>
+<td><strong>O(d(n + k))</strong></td>
+</tr>
+<tr>
+<td>Worst</td>
+<td><strong>O(d(n + k))</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Where <strong>d</strong> = number of digits, <strong>k</strong> = range of each digit (k=10 for base-10 digits, k=2 for binary).</p>
+<p><strong>Derivation:</strong> d passes, each pass is a Counting Sort costing O(n+k) → total = O(d·(n+k)). If d is treated as constant (bounded number of digits), this simplifies to <strong>O(n)</strong> — linear time.</p>
+<h3>Important Points</h3>
+<ul>
+<li><strong>Stable</strong>: Yes (<strong>required</strong> — Radix Sort's correctness depends on using a stable sort at each digit pass; an unstable subroutine breaks the whole algorithm)</li>
+<li><strong>In-place</strong>: No (inherits Counting Sort's O(n+k) space per pass)</li>
+<li>Works on <strong>integers or fixed-length strings</strong>; not naturally comparison-based</li>
+<li>Choice of base affects performance: base 10 vs base 2^k (binary radix) — a common exam variant is &quot;what if we sort in base 2 instead of base 10?&quot;</li>
+</ul>
+<h3>Checklist</h3>
+<ul>
+<li><input disabled="" type="checkbox"> Can I trace all 3 passes of an 8-element example by hand?</li>
+<li><input disabled="" type="checkbox"> Can I explain WHY the subroutine sort must be stable?</li>
+<li><input disabled="" type="checkbox"> Do I know why LSD radix sort works without recursion?</li>
+<li><input disabled="" type="checkbox"> Can I state the complexity formula O(d(n+k)) and explain each term?</li>
+</ul>
+<hr>
+<h2>8. Bucket Sort</h2>
+<h3>What it does / How it works</h3>
+<p>Distributes elements into a number of <strong>buckets</strong> based on value ranges, sorts each bucket individually (typically with Insertion Sort, since buckets are small), then concatenates all buckets in order. Works best when input is <strong>uniformly distributed</strong> over a range (classically, floating-point numbers in [0,1)).</p>
+<h3>Pseudocode</h3>
+<pre><code>BUCKET-SORT(A, n)
+  create n empty buckets
+  for i = 0 to n-1
+      bucketIndex = floor(n * A[i])      // assumes A[i] in [0, 1)
+      insert A[i] into bucket[bucketIndex]
+
+  for each bucket
+      sort bucket using Insertion Sort
+
+  concatenate all buckets in order -&gt; result
+</code></pre>
+<h3>Dry Run — Normal Case</h3>
+<p>Array: <code>[0.42, 0.32, 0.23, 0.52, 0.25, 0.47, 0.51]</code>, n = 7</p>
+<p><strong>Distribute</strong> (bucketIndex = floor(7 × value)):</p>
+<pre><code>Bucket 1: [0.23, 0.25]
+Bucket 2: [0.32]
+Bucket 3: [0.42, 0.47]
+Bucket 4: [0.52, 0.51]
+</code></pre>
+<p><strong>Sort each bucket:</strong></p>
+<pre><code>Bucket 3: [0.42, 0.47]  (already sorted)
+Bucket 4: [0.51, 0.52]  (sorted via insertion sort)
+</code></pre>
+<p><strong>Concatenate:</strong> <code>[0.23, 0.25, 0.32, 0.42, 0.47, 0.51, 0.52]</code> ✓</p>
+<h3>Dry Run — Special Cases</h3>
+<ul>
+<li><strong>Uniform distribution (ideal case)</strong>: elements spread evenly → each bucket gets ~1 element → sorting each bucket is nearly O(1) → overall <strong>O(n)</strong>.</li>
+<li><strong>All values clustered in one bucket</strong> (e.g., all values between 0.1–0.2 with n buckets spanning 0–1): one bucket gets <strong>all n elements</strong>, others are empty → degrades to sorting one bucket with Insertion Sort → <strong>O(n²) worst case</strong>.</li>
+<li><strong>Integer data</strong>: needs a scaling step to map values into bucket ranges (bucketIndex = (A[i] - min) * numBuckets / (max - min + 1)).</li>
+<li><strong>Empty buckets</strong>: perfectly fine, just skipped during concatenation — doesn't affect correctness, only wastes a little space.</li>
+</ul>
+<h3>Time Complexity</h3>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>Complexity</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Best/Average</td>
+<td><strong>O(n + k)</strong> ≈ <strong>O(n)</strong></td>
+<td>Uniform distribution, k = number of buckets ≈ n</td>
+</tr>
+<tr>
+<td>Worst</td>
+<td><strong>O(n²)</strong></td>
+<td>All elements land in one bucket</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Derivation:</strong> Distributing = O(n). If distribution is uniform, each of the n buckets holds O(1) elements on average, and Insertion Sort on a constant-size bucket is O(1) → n buckets × O(1) = O(n) total, plus O(n) to distribute = <strong>O(n)</strong> overall (this is proven more rigorously using expected value / probability in a full course, but the intuition suffices for a midterm). If all elements collapse into one bucket of size n, that single Insertion Sort call costs O(n²).</p>
+<h3>Important Points</h3>
+<ul>
+<li><strong>Stable</strong>: Yes, <strong>if</strong> the sorting algorithm used within each bucket is stable (e.g., Insertion Sort is stable) — this is a conditional/derived property, not automatic</li>
+<li><strong>In-place</strong>: No — needs extra space for the buckets</li>
+<li>Performance is <strong>highly dependent on how well the data matches the assumed distribution</strong> — this is the single most important exam point for Bucket Sort</li>
+<li>Generalization: Counting Sort is essentially Bucket Sort with bucket size = 1 (one bucket per distinct value)</li>
+</ul>
+<h3>Checklist</h3>
+<ul>
+<li><input disabled="" type="checkbox"> Can I compute bucket indices and distribute a 7-element array by hand?</li>
+<li><input disabled="" type="checkbox"> Do I know why uniform distribution gives O(n) but skewed distribution gives O(n²)?</li>
+<li><input disabled="" type="checkbox"> Can I explain the relationship between Bucket Sort and Counting Sort?</li>
+<li><input disabled="" type="checkbox"> Do I know stability depends on the inner sort used per bucket?</li>
+</ul>
+<hr>
+<h1>PART D: Master Comparison Table</h1>
+<table>
+<thead>
+<tr>
+<th>Algorithm</th>
+<th>Best</th>
+<th>Average</th>
+<th>Worst</th>
+<th>Stable?</th>
+<th>In-Place?</th>
+<th>Space</th>
+<th>Comparison-based?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bubble Sort</td>
+<td>O(n)</td>
+<td>O(n²)</td>
+<td>O(n²)</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>O(1)</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Selection Sort</td>
+<td>O(n²)</td>
+<td>O(n²)</td>
+<td>O(n²)</td>
+<td>No</td>
+<td>Yes</td>
+<td>O(1)</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Insertion Sort</td>
+<td>O(n)</td>
+<td>O(n²)</td>
+<td>O(n²)</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>O(1)</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Merge Sort</td>
+<td>O(n log n)</td>
+<td>O(n log n)</td>
+<td>O(n log n)</td>
+<td>Yes</td>
+<td>No</td>
+<td>O(n)</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Quick Sort</td>
+<td>O(n log n)</td>
+<td>O(n log n)</td>
+<td>O(n²)</td>
+<td>No</td>
+<td>Yes*</td>
+<td>O(log n)</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Counting Sort</td>
+<td>O(n+k)</td>
+<td>O(n+k)</td>
+<td>O(n+k)</td>
+<td>Yes**</td>
+<td>No</td>
+<td>O(n+k)</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Radix Sort</td>
+<td>O(d(n+k))</td>
+<td>O(d(n+k))</td>
+<td>O(d(n+k))</td>
+<td>Yes</td>
+<td>No</td>
+<td>O(n+k)</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Bucket Sort</td>
+<td>O(n+k)</td>
+<td>O(n+k)</td>
+<td>O(n²)</td>
+<td>Yes***</td>
+<td>No</td>
+<td>O(n+k)</td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<p>* in-place for data, but recursion stack uses O(log n)–O(n) space
+** only if the placement loop iterates backwards
+*** only if the per-bucket sort used is stable</p>
+<hr>
+<h1>PART E: Recurrence Relations Quick-Reference</h1>
+<p>This is the section most likely to be its own dedicated exam question.</p>
+<table>
+<thead>
+<tr>
+<th>Algorithm</th>
+<th>Recurrence</th>
+<th>Solved via</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Merge Sort (always)</td>
+<td>T(n) = 2T(n/2) + O(n)</td>
+<td>Recursion tree / Master Theorem (Case 2)</td>
+<td>Θ(n log n)</td>
+</tr>
+<tr>
+<td>Quick Sort (balanced)</td>
+<td>T(n) = 2T(n/2) + O(n)</td>
+<td>Same tree as Merge Sort</td>
+<td>O(n log n)</td>
+</tr>
+<tr>
+<td>Quick Sort (skewed/worst)</td>
+<td>T(n) = T(n-1) + O(n)</td>
+<td>Linear/skewed tree, arithmetic series</td>
+<td>O(n²)</td>
+</tr>
+<tr>
+<td>Binary Search (reference, often compared)</td>
+<td>T(n) = T(n/2) + O(1)</td>
+<td>Master Theorem (Case 2)</td>
+<td>O(log n)</td>
+</tr>
+</tbody>
+</table>
+<h3>How to solve a recurrence by recursion tree (general method — write this out in the exam):</h3>
+<ol>
+<li>Draw the tree: root = cost at top level, children = recursive subcalls</li>
+<li>Determine the <strong>cost per level</strong> (often, but not always, constant across levels — always double check by adding it up)</li>
+<li>Determine the <strong>number of levels</strong> (usually log_b(n) for balanced splits, or n for a linear/skewed reduction like n-1)</li>
+<li><strong>Total cost = (cost per level) × (number of levels)</strong>, adjusting if the last level (leaves) has a different cost</li>
+<li>Cross-check with the <strong>Master Theorem</strong> if the recurrence has the form T(n) = aT(n/b) + f(n):
+<ul>
+<li>Compare f(n) to n^(log_b a)</li>
+<li><strong>Case 1</strong>: f(n) smaller → T(n) = Θ(n^(log_b a))</li>
+<li><strong>Case 2</strong>: f(n) equal → T(n) = Θ(n^(log_b a) · log n)</li>
+<li><strong>Case 3</strong>: f(n) larger (+ regularity condition) → T(n) = Θ(f(n))</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h1>PART F: Final Pre-Midterm Self-Test Checklist</h1>
+<ul>
+<li><input disabled="" type="checkbox"> I can write correct pseudocode for all 8 algorithms from memory</li>
+<li><input disabled="" type="checkbox"> I can dry-run each algorithm on: random, sorted, reverse-sorted, duplicate-heavy, and n≤1 arrays</li>
+<li><input disabled="" type="checkbox"> I can state best/average/worst time complexity for all 8, and explain <em>why</em> (not just recall)</li>
+<li><input disabled="" type="checkbox"> I can draw the Merge Sort recursion tree and derive O(n log n)</li>
+<li><input disabled="" type="checkbox"> I can draw BOTH Quick Sort trees (balanced vs. skewed) and explain the worst-case trigger</li>
+<li><input disabled="" type="checkbox"> I can apply the Master Theorem to a given recurrence</li>
+<li><input disabled="" type="checkbox"> I know which sorts are stable and can justify each with a concrete example or counter-example</li>
+<li><input disabled="" type="checkbox"> I know which sorts are in-place and what extra space each requires</li>
+<li><input disabled="" type="checkbox"> I can explain why Counting/Radix/Bucket beat the Ω(n log n) comparison-sort lower bound, and what assumption makes that possible</li>
+<li><input disabled="" type="checkbox"> I can identify, given a scenario (&quot;nearly sorted array&quot;, &quot;small integer range&quot;, &quot;floating point uniform data&quot;), which sort is the best practical choice</li>
+</ul>
+
+</body></html>
